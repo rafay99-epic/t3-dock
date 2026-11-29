@@ -6,6 +6,7 @@ import type { ThreadStreamState } from "@t3tools/client-runtime/state/thread-str
 import type { ModelRef, ThreadHeaderView } from "../panel/protocol.ts";
 import type { ShellState } from "../state/shell.ts";
 import { threadPullRequestView } from "../editor/pullRequests.ts";
+import { selectionEffortOption } from "./models.ts";
 
 /** A run that is doing something now; "queued" runs wait behind it and show as queued messages. */
 const LIVE_RUN = new Set(["preparing", "starting", "running", "waiting"]);
@@ -48,7 +49,7 @@ export function threadHeader(projection: OrchestrationV2ThreadProjection, stream
     id: thread.id,
     title: thread.title || "Untitled thread",
     projectTitle: project?.title ?? "",
-    model: modelRefOf(thread.modelSelection),
+    model: { ...modelRefOf(thread.modelSelection), effort: selectionEffortOption(thread.modelSelection) },
     runtimeMode: thread.runtimeMode,
     interactionMode: thread.interactionMode === "plan" ? "plan" : "default",
     running: liveRun !== undefined,

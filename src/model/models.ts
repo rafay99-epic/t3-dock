@@ -125,6 +125,14 @@ export function modelSelection(providers: readonly ServerProvider[], pick: Model
 }
 
 /** The effort a selection carries, if its model has an effort control. */
+/** The effort a selection carries, read by T3's effort option ids (no catalog needed). */
+const EFFORT_ID_SET = new Set(EFFORT_IDS);
+
+export function selectionEffortOption(selection: Pick<ModelSelection, "options">): string | null {
+  const value = selection.options?.find((o) => EFFORT_ID_SET.has(o.id))?.value;
+  return typeof value === "string" ? value : null;
+}
+
 export function selectionEffort(providers: readonly ServerProvider[], selection: ModelSelection): string | null {
   const model = findModel(providers, selection.instanceId, selection.model);
   const descriptor = model ? effortDescriptor(model) : null;

@@ -15,8 +15,15 @@ import { editorIntent } from "./handlers/editor.ts";
 import { readingIntent } from "./handlers/reading.ts";
 import { writingIntent } from "./handlers/writing.ts";
 
+/** Where a panel lives: the sidebar view or an editor tab; both have a webview, visibility and disposal. */
+export interface PanelSurface {
+  readonly webview: vscode.Webview;
+  readonly visible: boolean;
+  readonly onDidDispose: vscode.Event<void>;
+}
+
 export interface PanelContext {
-  readonly view: vscode.WebviewView;
+  readonly view: PanelSurface;
   readonly chosenProject: SubscriptionRef.SubscriptionRef<string | null>;
   readonly openThread: SubscriptionRef.SubscriptionRef<string | null>;
   readonly post: (message: HostToPanel) => Effect.Effect<void>;
@@ -59,6 +66,21 @@ export function handleIntent(intent: PanelIntent, ctx: PanelContext) {
         const file = path.isAbsolute(intent.path) || root === null ? intent.path : path.join(root, intent.path);
         yield* Effect.promise(() =>
           Promise.resolve(vscode.window.showTextDocument(vscode.Uri.file(file), { preview: true, selection: new vscode.Range(line, 0, line, 0) })),
+        );
+        return;
+      }
+      case "insertAtCursor": {
+        const editor = vscode.window.activeTextEditor;
+        if (!editor) {
+          void vscode.window.showInformationMessage("T3: open a file and place the cursor to insert there.");
+          return;
+        }
+        yield* Effect.promise(() =>
+          Promise.resolve(
+            editor.edit((edit) => {
+              for (const selection of editor.selections) edit.replace(selection, intent.text);
+            }),
+          ),
         );
         return;
       }

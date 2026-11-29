@@ -131,6 +131,12 @@
         "command": "t3Dock.keepAllHunks",
         "title": "Keep All Agent Changes",
         "category": "T3"
+      },
+      {
+        "command": "t3Dock.openBeside",
+        "title": "Open T3 on the Other Side",
+        "category": "T3",
+        "icon": "$(split-horizontal)"
       }
     ],
     "menus": {
@@ -217,6 +223,11 @@
         "key": "ctrl+alt+n",
         "mac": "cmd+alt+n",
         "when": "editorTextFocus && t3dock.reviewing"
+      },
+      {
+        "command": "t3Dock.openBeside",
+        "key": "ctrl+alt+k",
+        "mac": "cmd+alt+k"
       }
     ]
   },

@@ -122,6 +122,9 @@ export function activate(ctx: vscode.ExtensionContext): void {
       const connection = yield* Connection;
       yield* connection.restart;
     }))),
+    command("t3Dock.openBeside", () => {
+      panel.openBeside();
+    }),
     command("t3Dock.openThread", (arg) => {
       if (typeof arg === "string") reveal(arg);
     }),

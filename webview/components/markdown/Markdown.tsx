@@ -42,6 +42,9 @@ function CodeBlock({ children }: { children?: ReactNode }) {
     <div className="codeblock">
       <div className="codeblock-bar">
         <span className="codeblock-lang">{language ?? ""}</span>
+        <button type="button" className="icon" title="Insert at cursor" aria-label="Insert code at cursor" onClick={() => send({ type: "insertAtCursor", text })}>
+          <i className="codicon codicon-insert" />
+        </button>
         <button type="button" className="icon" title="Copy" aria-label="Copy code" onClick={() => send({ type: "copy", text })}>
           <i className="codicon codicon-copy" />
         </button>

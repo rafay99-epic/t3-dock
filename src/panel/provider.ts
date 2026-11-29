@@ -22,7 +22,7 @@ import { Connection } from "../t3/connection.ts";
 import { Shell } from "../t3/shell.ts";
 import { Threads } from "../t3/threads.ts";
 import { decodePanelIntent, type HostToPanel, type PanelIntent } from "./protocol.ts";
-import { handleIntent, type PanelContext } from "./intents.ts";
+import { handleIntent, type PanelContext, type PanelSurface } from "./intents.ts";
 
 /** One render per animation frame at most while a thread streams. */
 const FRAME_MS = 16;
@@ -36,7 +36,7 @@ export class PanelProvider implements vscode.WebviewViewProvider {
   private readonly openRefs = new Set<SubscriptionRef.SubscriptionRef<string | null>>();
   private pendingOpen: string | null = null;
   private readonly openEmitter = new vscode.EventEmitter<string | null>();
-  private readonly shown = new Map<vscode.WebviewView, string | null>();
+  private readonly shown = new Map<PanelSurface, string | null>();
   /** Fires with the thread a panel shows (null when back on the thread list). */
   readonly onDidChangeOpenThread = this.openEmitter.event;
 
@@ -64,6 +64,25 @@ export class PanelProvider implements vscode.WebviewViewProvider {
   }
 
   resolveWebviewView(view: vscode.WebviewView): void {
+    this.attach(view);
+  }
+
+  /**
+   * Opens the panel as an editor tab beside the current editor ("the other side"): the same UI, its own
+   * open thread. In Cursor this puts T3 on the right, where extensions can't add a sidebar.
+   */
+  openBeside(): vscode.WebviewPanel {
+    const tab = vscode.window.createWebviewPanel("t3dock.tab", "T3", { viewColumn: vscode.ViewColumn.Beside, preserveFocus: false }, {
+      enableScripts: true,
+      retainContextWhenHidden: true,
+      localResourceRoots: [vscode.Uri.joinPath(this.extensionUri, "out")],
+    });
+    tab.iconPath = vscode.Uri.joinPath(this.extensionUri, "media", "t3.svg");
+    this.attach(tab);
+    return tab;
+  }
+
+  private attach(view: PanelSurface): void {
     view.webview.options = { enableScripts: true, localResourceRoots: [vscode.Uri.joinPath(this.extensionUri, "out")] };
     view.webview.html = this.html(view.webview);
     const intents = Effect.runSync(Queue.unbounded<PanelIntent>());
@@ -79,7 +98,7 @@ export class PanelProvider implements vscode.WebviewViewProvider {
     });
   }
 
-  private program(view: vscode.WebviewView, intents: Queue.Queue<PanelIntent>) {
+  private program(view: PanelSurface, intents: Queue.Queue<PanelIntent>) {
     return Effect.gen({ self: this }, function* () {
       const connection = yield* Connection;
       const shell = yield* Shell;

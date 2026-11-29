@@ -296,6 +296,10 @@ export const PanelIntent = Schema.Union([
   Schema.Struct({ type: Schema.Literal("watchPullRequest"), threadId: ThreadIdField, watching: Schema.Boolean }),
   Schema.Struct({ type: Schema.Literal("syncPullRequest"), threadId: ThreadIdField }),
   Schema.Struct({ type: Schema.Literal("copy"), text: Schema.String }),
+  /** Inserts text at the active editor's cursor (replacing any selection), e.g. from a code block. */
+  Schema.Struct({ type: Schema.Literal("insertAtCursor"), text: Schema.String }),
+  /** Implements a proposed plan: leaves plan mode and sends it as T3 web does (sourcePlanRef). */
+  Schema.Struct({ type: Schema.Literal("acceptPlan"), planId: Schema.String, markdown: Schema.String }),
   Schema.Struct({ type: Schema.Literal("log"), level: Schema.Literals(["error", "warn", "info", "debug"]), message: Schema.String }),
   // Writing: the model catalog feed, send (mode: send when idle, steer or queue while running), new thread,
   // model/effort, modes, image upload (base64, the host uploads), editor context, queued messages.

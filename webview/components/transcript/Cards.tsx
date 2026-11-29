@@ -264,6 +264,13 @@ export function PlanCard({ row }: { row: Row<"plan"> }) {
         </ul>
       ) : null}
       {row.markdown ? <Markdown text={row.markdown} /> : null}
+      {!row.accepted && !row.steps && !row.streaming && row.markdown ? (
+        <div className="card-actions">
+          <button type="button" className="primary" onClick={() => send({ type: "acceptPlan", planId: row.planId, markdown: row.markdown })}>
+            Implement plan
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 }

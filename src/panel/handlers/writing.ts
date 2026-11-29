@@ -9,7 +9,7 @@ import type * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 import * as vscode from "vscode";
-import { PROVIDER_SEND_TURN_MAX_INPUT_CHARS, RunId, RuntimeRequestId, ThreadId, type ModelSelection, type OrchestrationV2ThreadLaunchWorkspaceStrategy } from "@t3tools/contracts";
+import { PlanId, PROVIDER_SEND_TURN_MAX_INPUT_CHARS, RunId, RuntimeRequestId, ThreadId, type ModelSelection, type OrchestrationV2ThreadLaunchWorkspaceStrategy } from "@t3tools/contracts";
 import { CommandRejected, describeError } from "../../errors.ts";
 import { applyServerConfigEvent, catalogDefault, catalogOptions, catalogSkills, emptyCatalog, launchModel, modelRef, modelSelection, planModelSwitch, type ServerCatalog } from "../../model/models.ts";
 import { answerSecretRequest, dispatch, launchInput, launchThread, messageDispatch, newCommandId, secretAnswer } from "../../t3/commands.ts";
@@ -60,6 +60,15 @@ export function writingIntent(intent: PanelIntent, ctx: PanelContext): Effect.Ef
       );
     case "answerSecret":
       return answerSecret(intent.requestId, intent.values, ctx);
+    case "acceptPlan":
+      return onThread(ctx, (threadId) =>
+        Effect.gen(function* () {
+          // Like T3 web: back to default mode, then send the plan as the implementation request.
+          yield* dispatch({ type: "thread.interaction-mode.set", commandId: newCommandId(), threadId, interactionMode: "default" });
+          const message = messageDispatch({ threadId, text: `${PLAN_IMPLEMENTATION_PROMPT_PREFIX}${intent.markdown}`, mode: "send", images: [], contexts: [], environmentId: null });
+          yield* dispatch({ ...message, sourcePlanRef: { threadId, planId: PlanId.make(intent.planId) } });
+        }),
+      );
     default:
       return null;
   }
@@ -81,6 +90,9 @@ const reportResult = <E, R>(ctx: PanelContext, clientId: string, effect: Effect.
 
 const currentThread = (ctx: PanelContext) =>
   SubscriptionRef.get(ctx.openThread).pipe(Effect.flatMap((id) => (id === null ? Effect.fail(new CommandRejected({ command: "composer", detail: "no thread is open" })) : Effect.succeed(id))));
+
+/** T3 web's prefix for implementing a proposed plan (apps/web/src/proposedPlan.ts). */
+const PLAN_IMPLEMENTATION_PROMPT_PREFIX = "PLEASE IMPLEMENT THIS PLAN:\n";
 
 const onThread = <A, E, R>(ctx: PanelContext, f: (threadId: ThreadId) => Effect.Effect<A, E, R>) => currentThread(ctx).pipe(Effect.flatMap((id) => f(ThreadId.make(id))), Effect.asVoid);
 
