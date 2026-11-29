@@ -130,6 +130,7 @@ export function launchInput(input: LaunchInput, commandId = newCommandId()): Orc
   return {
     commandId,
     creationSource: "web",
+    threadId: ThreadId.make(crypto.randomUUID()),
     projectId: ProjectId.make(input.projectId),
     title: titleFrom(input.text),
     generateTitle: true,
