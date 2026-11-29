@@ -4,12 +4,18 @@ A native VS Code and Cursor client for your T3 Code server. Threads, chat, appro
 the editor. T3 itself is never modified: T3 Dock is one more client next to the web, desktop and mobile apps,
 using the same pairing and the same typed RPC.
 
-- **Threads view** (activity bar): projects, then threads with a state icon and word (running, approval, failed, age). Badge counts threads waiting on you.
-- **Chat** (secondary sidebar in VS Code; Explorer or **T3: Open Chat in Editor** in Cursor): the transcript, approvals, questions, checkpoints and the composer. While a turn runs you can Steer, Queue, Start now or Restart, or Stop it.
+- **The T3 tab** (**T3: Open T3**, or click any thread): T3's own interface in one editor tab, the same in
+  VS Code and Cursor. Threads grouped by project, the thread with every command, subagent and delegated
+  thread as T3 shows them, and the side pane where a child thread opens next to its parent. The composer
+  sends, steers, queues and stops the way T3 does, with image uploads.
+- **Threads view** (activity bar): a light native list of the same threads; clicking one opens the tab.
 - **Diffs** open in the editor's own diff views, with your real file on the right when the patch still applies.
-- **Approvals** show as notifications when the chat isn't showing that thread.
+- **Approvals** show as notifications when the tab isn't showing that thread.
 - **Status bar**: idle, running with elapsed time, approval needed, offline.
 - **Follow mode** (eye toggle): while a T3 turn runs, files the agent writes open in a preview tab with the changed lines marked. It waits while you type.
+
+How the tab works: it runs T3 web's own timeline code, vendored at your server's version, with T3's row
+components ported on top. See `docs/plan.md`.
 
 Design: [Figma](https://www.figma.com/design/Eoeu7255swHbMEW3xGEePl). Plan and protocol notes: `docs/plan.md` in the repo.
 
@@ -24,11 +30,12 @@ Settings: `t3Dock.url` (default `http://localhost:3773`), `t3Dock.follow`.
 
 ```sh
 curl -s localhost:3773/.well-known/t3/environment   # note serverVersion
-scripts/sync-contracts.sh v<serverVersion>          # copies contracts + reducer at that tag
+node scripts/sync-t3.mjs v<serverVersion>           # copies T3's client code at that tag into vendor/t3
 pnpm typecheck                                     # protocol changes show up here
 ```
 
-The sync warns if the server's `effect` version differs from ours. A version notice also appears in the
+The sync lists the npm packages the copied code needs (with T3's pinned versions) and warns if the
+server's `effect` version differs from ours. A version notice also appears in the
 Threads view when the server and the synced contracts differ.
 
 ## Develop
@@ -38,11 +45,11 @@ pnpm install
 pnpm test                      # unit tests (pure seams)
 pnpm typecheck
 pnpm build                     # out/extension.cjs + out/webview.js/css
-node test/live/smoke.ts        # live check of the data path against a running server
 node test/live/activate.cjs    # activates the built bundle with a fake vscode, against the server
+node test/live/preview.mjs <threadId> && node test/live/screenshot.mjs <page> shot.png   # the real tab, live
 pnpm package                   # t3-dock.vsix
 code --install-extension t3-dock.vsix --force
 cursor --install-extension t3-dock.vsix --force
 ```
 
-The chat UI has a browser preview: see the comment at the top of `webview/preview.html`.
+`node scripts/build.mjs --tab-only --out=<dir>` builds just the tab, for parallel work.

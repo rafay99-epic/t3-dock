@@ -12,3 +12,4 @@ tsconfig.json
 pnpm-lock.yaml
 pnpm-workspace.yaml
 .gitignore
+doctor.config.json
