@@ -21,6 +21,7 @@ import type { ConnectionState } from "../../../src/protocol.ts";
 import { applyShellItem, emptyShell, type ShellState } from "../../../src/state/shell.ts";
 import { toHost } from "../host.ts";
 import type * as Effect from "effect/Effect";
+import type * as Stream from "effect/Stream";
 
 export interface T3State {
   readonly connection: ConnectionState;
@@ -32,6 +33,8 @@ export interface T3State {
   /** A child thread (subagent, delegated, side chat) open beside the active one. */
   readonly sideThreadId: string | null;
   readonly workspaceFolders: readonly string[];
+  /** A new thread being written in this project (T3's draft screen), shown instead of a thread. */
+  readonly draft: { readonly projectId: string } | null;
 }
 
 export const t3Store = createStore<T3State>(() => ({
@@ -42,6 +45,7 @@ export const t3Store = createStore<T3State>(() => ({
   activeThreadId: null,
   sideThreadId: null,
   workspaceFolders: [],
+  draft: null,
 }));
 
 export function useT3<T>(selector: (state: T3State) => T): T {
@@ -84,6 +88,16 @@ class T3Client {
   call<A, E>(f: (rpc: T3Rpc) => Effect.Effect<A, E>): Promise<A> {
     if (!this.connection) return Promise.reject(new Error("Not connected to T3"));
     return this.connection.call(f);
+  }
+
+  /** Runs a stream (e.g. live command output) on the current socket; returns the stop function. */
+  subscribe<A, E>(f: (rpc: T3Rpc) => Stream.Stream<A, E>, onItem: (item: A) => void, onError?: (message: string) => void): () => void {
+    return this.connection?.subscribe(f, onItem, onError) ?? (() => {});
+  }
+
+  /** The bearer token, for HTTP calls components make themselves (uploads, history). */
+  get authorization(): string {
+    return `Bearer ${this.token}`;
   }
 
   /** Keeps a thread's stream open while held; returns the release function. */

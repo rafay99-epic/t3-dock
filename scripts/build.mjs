@@ -16,10 +16,13 @@ const t3WebAlias = {
 };
 
 const watch = process.argv.includes("--watch");
+// `--tab-only --out=<dir>` builds just the T3 tab into <dir> (parallel work without clobbering out/).
+const tabOnly = process.argv.includes("--tab-only");
+const outDir = process.argv.find((a) => a.startsWith("--out="))?.slice(6) ?? "out";
 const common = { bundle: true, sourcemap: watch ? "inline" : false, minify: !watch, logLevel: "info" };
 
 const contexts = await Promise.all([
-  esbuild.context({
+  ...(tabOnly ? [] : [esbuild.context({
     ...common,
     entryPoints: ["src/extension.ts"],
     outfile: "out/extension.cjs",
@@ -39,11 +42,11 @@ const contexts = await Promise.all([
     target: "es2022",
     jsx: "automatic",
     define: { "process.env.NODE_ENV": JSON.stringify(watch ? "development" : "production") },
-  }),
+  })]),
   esbuild.context({
     ...common,
     entryPoints: ["webview/app/main.tsx"],
-    outfile: "out/t3.js",
+    outfile: `${outDir}/t3.js`,
     platform: "browser",
     format: "iife",
     target: "es2022",
@@ -55,7 +58,7 @@ const contexts = await Promise.all([
 
 const tailwind = (extra) =>
   new Promise((resolve, reject) => {
-    const child = spawn("node_modules/.bin/tailwindcss", ["-i", "webview/app/app.css", "-o", "out/t3.css", ...(watch ? [] : ["--minify"]), ...extra], { stdio: "inherit" });
+    const child = spawn("node_modules/.bin/tailwindcss", ["-i", "webview/app/app.css", "-o", `${outDir}/t3.css`, ...(watch ? [] : ["--minify"]), ...extra], { stdio: "inherit" });
     child.on("exit", (code) => (code === 0 || watch ? resolve() : reject(new Error(`tailwindcss exited ${code}`))));
   });
 
