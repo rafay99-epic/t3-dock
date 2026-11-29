@@ -1,28 +1,22 @@
-// Bundles the extension host (Node, CommonJS) and the T3 tab (browser, IIFE),
-// and builds the T3 tab's CSS with Tailwind from T3 web's vendored index.css.
-// `--watch` rebuilds on change without minifying.
-import { spawn } from "node:child_process";
-import { readFileSync } from "node:fs";
-import path from "node:path";
+// Bundles the extension host (Node, CommonJS) and the panel (browser, IIFE), and copies the panel's CSS
+// and codicons into out/. `--watch` rebuilds on change; `--dev` builds once unminified with source maps.
+import { copyFileSync, mkdirSync, readFileSync } from "node:fs";
 import * as esbuild from "esbuild";
 
-/** T3 web's `~/` import alias, pointing at the vendored apps/web/src. */
-const t3WebAlias = {
-  name: "t3-web-alias",
-  setup(build) {
-    const webSrc = path.resolve("vendor/t3/apps/web/src");
-    build.onResolve({ filter: /^~\// }, (args) => build.resolve("./" + args.path.slice(2), { resolveDir: webSrc, kind: args.kind }));
-  },
+const watch = process.argv.includes("--watch");
+// --dev: readable output with source maps, for debugging (F5 and the live harness use it).
+const dev = watch || process.argv.includes("--dev");
+const common = { bundle: true, sourcemap: dev ? "inline" : false, minify: !dev, logLevel: "warning", legalComments: "none" };
+
+mkdirSync("out", { recursive: true });
+const copyAssets = () => {
+  copyFileSync("webview/panel.css", "out/panel.css");
+  copyFileSync("node_modules/@vscode/codicons/dist/codicon.css", "out/codicon.css");
+  copyFileSync("node_modules/@vscode/codicons/dist/codicon.ttf", "out/codicon.ttf");
 };
 
-const watch = process.argv.includes("--watch");
-// `--tab-only --out=<dir>` builds just the T3 tab into <dir> (parallel work without clobbering out/).
-const tabOnly = process.argv.includes("--tab-only");
-const outDir = process.argv.find((a) => a.startsWith("--out="))?.slice(6) ?? "out";
-const common = { bundle: true, sourcemap: watch ? "inline" : false, minify: !watch, logLevel: "info" };
-
 const contexts = await Promise.all([
-  ...(tabOnly ? [] : [esbuild.context({
+  esbuild.context({
     ...common,
     entryPoints: ["src/extension.ts"],
     outfile: "out/extension.cjs",
@@ -30,33 +24,24 @@ const contexts = await Promise.all([
     format: "cjs",
     target: "node20",
     external: ["vscode"],
-    // The contracts tag this build was synced against, for the server version notice.
+    // The T3 tag this build vendored, for the server version notice and diagnostics.
     define: { __CONTRACTS_VERSION__: JSON.stringify(readFileSync("vendor/t3/VERSION", "utf8").trim()) },
-  })]),
+  }),
   esbuild.context({
     ...common,
-    entryPoints: ["webview/app/main.tsx"],
-    outfile: `${outDir}/t3.js`,
+    entryPoints: ["webview/main.tsx"],
+    outfile: "out/panel.js",
     platform: "browser",
     format: "iife",
     target: "es2022",
     jsx: "automatic",
-    plugins: [t3WebAlias],
-    // @pierre/words compiles WebAssembly on load; T3's code falls back without it (see the shim).
-    alias: { "@pierre/words": "./webview/app/shims/pierre-words.ts" },
-    define: { "process.env.NODE_ENV": JSON.stringify(watch ? "development" : "production") },
+    define: { "process.env.NODE_ENV": JSON.stringify(dev ? "development" : "production") },
+    plugins: [{ name: "assets", setup: (build) => build.onEnd(copyAssets) }],
   }),
 ]);
 
-const tailwind = (extra) =>
-  new Promise((resolve, reject) => {
-    const child = spawn("node_modules/.bin/tailwindcss", ["-i", "webview/app/app.css", "-o", `${outDir}/t3.css`, ...(watch ? [] : ["--minify"]), ...extra], { stdio: "inherit" });
-    child.on("exit", (code) => (code === 0 || watch ? resolve() : reject(new Error(`tailwindcss exited ${code}`))));
-  });
-
-if (watch) {
-  await Promise.all([...contexts.map((c) => c.watch()), tailwind(["--watch"])]);
-} else {
-  await Promise.all([...contexts.map((c) => c.rebuild()), tailwind([])]);
+if (watch) await Promise.all(contexts.map((c) => c.watch()));
+else {
+  await Promise.all(contexts.map((c) => c.rebuild()));
   await Promise.all(contexts.map((c) => c.dispose()));
 }

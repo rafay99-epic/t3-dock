@@ -1,8 +1,8 @@
 {
   "name": "t3-dock",
   "displayName": "T3 Dock",
-  "description": "A native editor client for your T3 Code server: threads, chat, approvals and diffs inside VS Code and Cursor.",
-  "version": "0.4.0",
+  "description": "A Cursor-style sidebar for your T3 Code server: threads, agents, approvals and diffs inside VS Code and Cursor.",
+  "version": "0.5.0",
   "publisher": "rafay99",
   "license": "UNLICENSED",
   "private": true,
@@ -25,29 +25,35 @@
           "title": "T3",
           "icon": "media/t3.svg"
         }
+      ],
+      "secondarySidebar": [
+        {
+          "id": "t3dock-right",
+          "title": "T3",
+          "icon": "media/t3.svg"
+        }
       ]
     },
     "views": {
       "t3dock": [
         {
-          "id": "t3dock.threads",
-          "name": "Threads",
-          "icon": "media/t3.svg"
+          "type": "webview",
+          "id": "t3dock.panel",
+          "name": "T3",
+          "icon": "media/t3.svg",
+          "when": "t3dock.cursor"
+        }
+      ],
+      "t3dock-right": [
+        {
+          "type": "webview",
+          "id": "t3dock.panelRight",
+          "name": "T3",
+          "icon": "media/t3.svg",
+          "when": "!t3dock.cursor"
         }
       ]
     },
-    "viewsWelcome": [
-      {
-        "view": "t3dock.threads",
-        "contents": "Connect to your T3 server.\nIn T3, open Settings, Authorized clients, Create link, then paste the link or code.\n[Connect](command:t3Dock.connect)",
-        "when": "t3dock.connection == unpaired"
-      },
-      {
-        "view": "t3dock.threads",
-        "contents": "Connecting to T3...",
-        "when": "t3dock.connection == connecting"
-      }
-    ],
     "commands": [
       {
         "command": "t3Dock.connect",
@@ -58,18 +64,6 @@
         "command": "t3Dock.disconnect",
         "title": "Disconnect and Forget Token",
         "category": "T3"
-      },
-      {
-        "command": "t3Dock.open",
-        "title": "Open T3",
-        "category": "T3",
-        "icon": "$(window)"
-      },
-      {
-        "command": "t3Dock.newThread",
-        "title": "New Thread",
-        "category": "T3",
-        "icon": "$(add)"
       },
       {
         "command": "t3Dock.refresh",
@@ -92,30 +86,19 @@
         "title": "Toggle Follow Agent Edits",
         "category": "T3",
         "icon": "$(eye)"
+      },
+      {
+        "command": "t3Dock.showLogs",
+        "title": "Show Logs",
+        "category": "T3"
+      },
+      {
+        "command": "t3Dock.copyDiagnostics",
+        "title": "Copy Diagnostics",
+        "category": "T3"
       }
     ],
     "menus": {
-      "view/title": [
-        {
-          "command": "t3Dock.open",
-          "when": "view == t3dock.threads",
-          "group": "navigation@0"
-        },
-        {
-          "command": "t3Dock.newThread",
-          "when": "view == t3dock.threads && t3dock.connection == online",
-          "group": "navigation@1"
-        },
-        {
-          "command": "t3Dock.refresh",
-          "when": "view == t3dock.threads",
-          "group": "navigation@2"
-        },
-        {
-          "command": "t3Dock.disconnect",
-          "when": "view == t3dock.threads && t3dock.connection != unpaired"
-        }
-      ],
       "commandPalette": [
         {
           "command": "t3Dock.openThread",
@@ -129,12 +112,29 @@
         "t3Dock.url": {
           "type": "string",
           "default": "http://localhost:3773",
-          "description": "URL of the T3 server."
+          "description": "The T3 Code server to connect to."
         },
         "t3Dock.follow": {
           "type": "boolean",
           "default": true,
-          "description": "Open files the agent writes and mark the changed lines."
+          "description": "While a T3 turn runs, open files the agent edits in a preview tab and mark the changed lines."
+        },
+        "t3Dock.logLevel": {
+          "type": "string",
+          "enum": [
+            "error",
+            "warn",
+            "info",
+            "debug",
+            "trace"
+          ],
+          "default": "info",
+          "description": "How much T3 Dock writes to its log (output channel and log file). debug and trace log every RPC and stream event; secrets are never logged."
+        },
+        "t3Dock.devtools": {
+          "type": "boolean",
+          "default": false,
+          "description": "Developer aids in the panel: the raw turn item behind any row, the patch log."
         }
       }
     }
@@ -172,6 +172,7 @@
     "@types/react-dom": "~19.3.0",
     "@types/vscode": "~1.90.0",
     "@typescript/native-preview": "7.0.0-dev.20260707.2",
+    "@vscode/codicons": "0.0.46-24",
     "@vscode/vsce": "^3.2.0",
     "esbuild": "0.24.2",
     "typescript": "^5.7.0"

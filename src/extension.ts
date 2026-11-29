@@ -1,45 +1,50 @@
-// T3 Dock: a native editor client for a T3 Code server. Wires the session to the views.
+// T3 Dock: a Cursor-style sidebar for a T3 Code server. Builds the Effect runtime and logger, registers
+// the panel (right sidebar in VS Code, left in Cursor), the classic editor pieces and the commands.
+import * as Effect from "effect/Effect";
 import * as vscode from "vscode";
+import { config } from "./config.ts";
 import { parsePairingInput } from "./connection/pairingInput.ts";
+import { describeError } from "./errors.ts";
 import { startFollow } from "./follow.ts";
+import { LogSink } from "./log/sink.ts";
+import { PanelProvider } from "./panel/provider.ts";
+import { makeRuntime } from "./runtime.ts";
 import { Session } from "./session.ts";
 import { runStateOf } from "./state/shell.ts";
+import { Connection } from "./t3/connection.ts";
+import { exchangePairingCode, fetchServerVersion } from "./t3/http.ts";
+import { TokenStore } from "./t3/tokens.ts";
 import { ApprovalNotifier } from "./views/approvals.ts";
-import { DiffDocuments } from "./views/diff.ts";
 import { StatusBar } from "./views/statusBar.ts";
-import { T3Tab } from "./views/t3Tab.ts";
-import { ThreadsTree } from "./views/threadsTree.ts";
 
-/** Commands receive a thread id (string) or a tree node ({ thread: { id } }). */
-function threadIdFrom(arg: unknown): string | null {
-  if (typeof arg === "string") return arg;
-  if (typeof arg === "object" && arg !== null && "thread" in arg) {
-    const { thread } = arg;
-    if (typeof thread === "object" && thread !== null && "id" in thread && typeof thread.id === "string") return thread.id;
-  }
-  return null;
-}
-
-const errorMessage = (e: unknown) => (e instanceof Error ? e.message : String(e));
+declare const __CONTRACTS_VERSION__: string;
+const CONTRACTS_VERSION = typeof __CONTRACTS_VERSION__ === "string" ? __CONTRACTS_VERSION__ : "dev";
 
 export function activate(ctx: vscode.ExtensionContext): void {
-  const session = new Session(ctx.secrets);
-  const diffs = new DiffDocuments();
-  const tab = new T3Tab(session, diffs, ctx.extensionUri);
-  const tree = new ThreadsTree(session);
+  const channel = vscode.window.createOutputChannel("T3 Dock", { log: true });
+  const sink = new LogSink(channel, vscode.Uri.joinPath(ctx.logUri, "t3-dock").fsPath);
+  const runtime = makeRuntime(ctx.secrets, sink);
+  const session = new Session(runtime);
+  const panel = new PanelProvider(runtime, ctx.extensionUri);
   const statusBar = new StatusBar(session);
-  const notifier = new ApprovalNotifier(session, (id) => tab.isShowing(id), (id) => tab.open(id));
+  const reveal = (threadId: string) => {
+    panel.openThread(threadId);
+    void vscode.commands.executeCommand(isCursor ? "t3dock.panel.focus" : "t3dock.panelRight.focus");
+  };
+  const notifier = new ApprovalNotifier(session, () => false, reveal);
+  // Cursor keeps the right sidebar for its agent: there the panel lives in the activity bar.
+  const isCursor = /cursor/i.test(vscode.env.appName);
+  void vscode.commands.executeCommand("setContext", "t3dock.cursor", isCursor);
 
   let follow: vscode.Disposable | undefined;
   const syncFollow = () => {
-    const on = vscode.workspace.getConfiguration("t3Dock").get("follow", true);
-    if (on && !follow) {
+    if (config.follow() && !follow) {
       follow = startFollow(
         () => vscode.window.activeTextEditor?.viewColumn ?? vscode.ViewColumn.One,
         () => [...session.shell.threads.values()].some((t) => t.activeRunId !== null),
       );
     }
-    if (!on && follow) {
+    if (!config.follow() && follow) {
       follow.dispose();
       follow = undefined;
     }
@@ -50,26 +55,28 @@ export function activate(ctx: vscode.ExtensionContext): void {
     vscode.commands.registerCommand(id, async (...args: unknown[]) => {
       try {
         await run(...args);
-      } catch (e) {
-        void vscode.window.showErrorMessage(`T3: ${errorMessage(e)}`);
+      } catch (error) {
+        runtime.runFork(Effect.logError(`Command ${id} failed`, error));
+        void vscode.window.showErrorMessage(`T3: ${describeError(error)}`);
       }
     });
 
   ctx.subscriptions.push(
+    channel,
     session,
-    diffs,
-    tab,
-    tree,
     statusBar,
     notifier,
     { dispose: () => follow?.dispose() },
-    tab.onDidChangeThread((id) => {
-      statusBar.focus(id);
-      if (id) void tree.reveal(id);
-    }),
+    { dispose: () => void runtime.dispose() },
+    vscode.window.registerWebviewViewProvider("t3dock.panel", panel, { webviewOptions: { retainContextWhenHidden: true } }),
+    vscode.window.registerWebviewViewProvider("t3dock.panelRight", panel, { webviewOptions: { retainContextWhenHidden: true } }),
     vscode.workspace.onDidChangeConfiguration((e) => {
       if (e.affectsConfiguration("t3Dock.follow")) syncFollow();
-      if (e.affectsConfiguration("t3Dock.url")) session.reconnect();
+      if (e.affectsConfiguration("t3Dock.url")) runtime.runFork(Effect.gen(function* () {
+        const connection = yield* Connection;
+        yield* connection.restart;
+      }));
+      if (e.affectsConfiguration("t3Dock.logLevel")) void vscode.window.showInformationMessage("T3 Dock: reload the window to apply the new log level.");
     }),
 
     command("t3Dock.connect", async () => {
@@ -83,8 +90,21 @@ export function activate(ctx: vscode.ExtensionContext): void {
       if (!raw) return;
       const target = parsePairingInput(raw);
       if (!target) throw new Error("That doesn't look like a T3 pairing link or code.");
-      await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: "Pairing with T3" }, () => session.pair(target));
-      void vscode.window.showInformationMessage(`T3 Dock is connected to ${session.baseUrl}.`);
+      if (target.baseUrl && target.baseUrl !== config.serverUrl()) {
+        await vscode.workspace.getConfiguration("t3Dock").update("url", target.baseUrl, vscode.ConfigurationTarget.Global);
+      }
+      const baseUrl = config.serverUrl();
+      await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: "Pairing with T3" }, () =>
+        runtime.runPromise(
+          Effect.gen(function* () {
+            const token = yield* exchangePairingCode(baseUrl, target.credential, `T3 Dock (${vscode.env.appName})`);
+            const tokens = yield* TokenStore;
+            yield* tokens.set(baseUrl, token);
+            yield* Effect.logInfo("Paired with T3", { server: baseUrl });
+          }),
+        ),
+      );
+      void vscode.window.showInformationMessage(`T3 Dock is connected to ${baseUrl}.`);
     }),
     command("t3Dock.disconnect", async () => {
       const ok = await vscode.window.showWarningMessage(
@@ -92,23 +112,41 @@ export function activate(ctx: vscode.ExtensionContext): void {
         { modal: true, detail: "You can revoke this client in T3 under Settings, Authorized clients." },
         "Disconnect",
       );
-      if (ok === "Disconnect") await session.forget();
+      if (ok !== "Disconnect") return;
+      await runtime.runPromise(Effect.gen(function* () {
+        const tokens = yield* TokenStore;
+        yield* tokens.forget(config.serverUrl());
+      }));
     }),
-    command("t3Dock.refresh", () => session.reconnect()),
-    command("t3Dock.open", () => tab.open(null)),
-    command("t3Dock.newThread", () => tab.newThread()),
-    command("t3Dock.openThread", (arg) => tab.open(threadIdFrom(arg))),
+    command("t3Dock.refresh", () => runtime.runPromise(Effect.gen(function* () {
+      const connection = yield* Connection;
+      yield* connection.restart;
+    }))),
+    command("t3Dock.openThread", (arg) => {
+      if (typeof arg === "string") reveal(arg);
+    }),
     command("t3Dock.focusAttention", () => {
       const waiting = [...session.shell.threads.values()].find((t) => runStateOf(t) === "needs-input");
-      if (waiting) tab.open(waiting.id);
+      if (waiting) reveal(waiting.id);
     }),
-    command("t3Dock.toggleFollow", () => {
-      const config = vscode.workspace.getConfiguration("t3Dock");
-      return config.update("follow", !config.get("follow", true), vscode.ConfigurationTarget.Global);
+    command("t3Dock.toggleFollow", () => vscode.workspace.getConfiguration("t3Dock").update("follow", !config.follow(), vscode.ConfigurationTarget.Global)),
+    command("t3Dock.showLogs", async () => {
+      channel.show(true);
+      if (sink.filePath) await vscode.window.showTextDocument(vscode.Uri.file(sink.filePath), { preview: true });
+    }),
+    command("t3Dock.copyDiagnostics", async () => {
+      const server = await runtime.runPromise(fetchServerVersion(config.serverUrl()).pipe(Effect.orElseSucceed(() => null)));
+      const lines = [
+        `T3 Dock ${String(ctx.extension.packageJSON.version)} (${vscode.env.appName} ${vscode.version})`,
+        `Server ${config.serverUrl()}: ${server ?? "unreachable"}; vendored ${CONTRACTS_VERSION}`,
+        `Connection: ${JSON.stringify(session.connectionState)}`,
+        `Threads: ${session.shell.threads.size}, projects: ${session.shell.projects.size}`,
+        `Log file: ${sink.filePath ?? "none"}`,
+      ];
+      await vscode.env.clipboard.writeText(lines.join("\n"));
+      void vscode.window.showInformationMessage("T3 Dock diagnostics copied.");
     }),
   );
-
-  session.start();
 }
 
 export function deactivate(): void {}
