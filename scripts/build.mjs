@@ -1,4 +1,4 @@
-// Bundles the extension host (Node, CommonJS), the chat webview, and the T3 tab (browser, IIFE),
+// Bundles the extension host (Node, CommonJS) and the T3 tab (browser, IIFE),
 // and builds the T3 tab's CSS with Tailwind from T3 web's vendored index.css.
 // `--watch` rebuilds on change without minifying.
 import { spawn } from "node:child_process";
@@ -32,16 +32,6 @@ const contexts = await Promise.all([
     external: ["vscode"],
     // The contracts tag this build was synced against, for the server version notice.
     define: { __CONTRACTS_VERSION__: JSON.stringify(readFileSync("vendor/t3/VERSION", "utf8").trim()) },
-  }),
-  esbuild.context({
-    ...common,
-    entryPoints: ["webview/main.tsx"],
-    outfile: "out/webview.js",
-    platform: "browser",
-    format: "iife",
-    target: "es2022",
-    jsx: "automatic",
-    define: { "process.env.NODE_ENV": JSON.stringify(watch ? "development" : "production") },
   })]),
   esbuild.context({
     ...common,

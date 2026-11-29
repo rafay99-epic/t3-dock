@@ -5,6 +5,16 @@ import { Sidebar } from "./sidebar/Sidebar.tsx";
 import { t3, t3Store, useT3 } from "./t3/client.ts";
 import { ThreadPane } from "./ThreadPane.tsx";
 
+/** The project a new thread starts in: the active thread's, else the first folder open in the editor. */
+function defaultDraftProject(): string | null {
+  const { shell, activeThreadId, workspaceFolders } = t3Store.getState();
+  const active = activeThreadId ? shell.threads.get(activeThreadId) : undefined;
+  if (active) return active.projectId;
+  const open = new Set(workspaceFolders.map((f) => f.replace(/[\\/]+$/, "")));
+  const projects = [...shell.projects.values()];
+  return (projects.find((p) => open.has(p.workspaceRoot.replace(/[\\/]+$/, ""))) ?? projects[0])?.id ?? null;
+}
+
 export function App() {
   const connection = useT3((s) => s.connection);
   const activeThreadId = useT3((s) => s.activeThreadId);
@@ -18,8 +28,13 @@ export function App() {
           t3Store.setState({ activeThreadId: m.threadId });
           return;
         case "openThread":
-          t3Store.setState({ activeThreadId: m.threadId, sideThreadId: null });
+          t3Store.setState({ activeThreadId: m.threadId, sideThreadId: null, draft: null });
           return;
+        case "newThread": {
+          const projectId = defaultDraftProject();
+          if (projectId) t3Store.setState({ draft: { projectId }, activeThreadId: null, sideThreadId: null });
+          return;
+        }
         case "unpaired":
           t3Store.setState({ connection: { kind: "unpaired" } });
           return;

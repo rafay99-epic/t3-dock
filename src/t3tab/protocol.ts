@@ -12,6 +12,8 @@ export type TabHostMessage =
       readonly threadId: string | null;
     }
   | { readonly type: "openThread"; readonly threadId: string }
+  /** Start T3's new-thread draft (T3: New Thread). */
+  | { readonly type: "newThread" }
   /** No token (never paired, or it was revoked): show the connect screen. */
   | { readonly type: "unpaired" };
 
@@ -23,4 +25,13 @@ export type TabWebviewMessage =
   | { readonly type: "connect" }
   /** The thread the tab shows, for the status bar timer and notification suppression. */
   | { readonly type: "focusThread"; readonly threadId: string | null }
-  | { readonly type: "openFile"; readonly path: string; readonly line?: number };
+  | { readonly type: "openFile"; readonly path: string; readonly line?: number }
+  /** A unified patch the tab fetched from T3, to show in the editor's native diff views. */
+  | {
+      readonly type: "openDiff";
+      readonly title: string;
+      readonly patch: string;
+      readonly workspaceRoot: string | null;
+      /** One file of the patch; omitted opens every file in the multi-file diff editor. */
+      readonly filePath?: string;
+    };

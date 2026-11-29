@@ -25,13 +25,6 @@
           "title": "T3",
           "icon": "media/t3.svg"
         }
-      ],
-      "secondarySidebar": [
-        {
-          "id": "t3dock-chat",
-          "title": "T3 Chat",
-          "icon": "media/t3.svg"
-        }
       ]
     },
     "views": {
@@ -40,16 +33,6 @@
           "id": "t3dock.threads",
           "name": "Threads",
           "icon": "media/t3.svg"
-        }
-      ],
-      "t3dock-chat": [
-        {
-          "type": "webview",
-          "id": "t3dock.chat",
-          "name": "Chat",
-          "when": "t3dock.sidebarChat",
-          "icon": "media/t3.svg",
-          "contextualTitle": "T3"
         }
       ]
     },
@@ -77,6 +60,12 @@
         "category": "T3"
       },
       {
+        "command": "t3Dock.open",
+        "title": "Open T3",
+        "category": "T3",
+        "icon": "$(window)"
+      },
+      {
         "command": "t3Dock.newThread",
         "title": "New Thread",
         "category": "T3",
@@ -94,18 +83,6 @@
         "category": "T3"
       },
       {
-        "command": "t3Dock.openChatInEditor",
-        "title": "Open Chat in Editor",
-        "category": "T3",
-        "icon": "$(link-external)"
-      },
-      {
-        "command": "t3Dock.openThreadDiff",
-        "title": "Show Thread Changes",
-        "category": "T3",
-        "icon": "$(git-compare)"
-      },
-      {
         "command": "t3Dock.focusAttention",
         "title": "Go to Thread Needing Attention",
         "category": "T3"
@@ -120,6 +97,11 @@
     "menus": {
       "view/title": [
         {
+          "command": "t3Dock.open",
+          "when": "view == t3dock.threads",
+          "group": "navigation@0"
+        },
+        {
           "command": "t3Dock.newThread",
           "when": "view == t3dock.threads && t3dock.connection == online",
           "group": "navigation@1"
@@ -132,28 +114,6 @@
         {
           "command": "t3Dock.disconnect",
           "when": "view == t3dock.threads && t3dock.connection != unpaired"
-        },
-        {
-          "command": "t3Dock.openThreadDiff",
-          "when": "view == t3dock.chat && t3dock.threadOpen",
-          "group": "navigation@1"
-        },
-        {
-          "command": "t3Dock.toggleFollow",
-          "when": "view == t3dock.chat",
-          "group": "navigation@2"
-        },
-        {
-          "command": "t3Dock.openChatInEditor",
-          "when": "view == t3dock.chat",
-          "group": "navigation@3"
-        }
-      ],
-      "view/item/context": [
-        {
-          "command": "t3Dock.openChatInEditor",
-          "when": "view == t3dock.threads && viewItem =~ /^thread/",
-          "group": "navigation"
         }
       ],
       "commandPalette": [

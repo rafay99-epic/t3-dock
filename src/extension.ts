@@ -5,9 +5,9 @@ import { startFollow } from "./follow.ts";
 import { Session } from "./session.ts";
 import { runStateOf } from "./state/shell.ts";
 import { ApprovalNotifier } from "./views/approvals.ts";
-import { ChatController } from "./views/chatView.ts";
-import { DiffDocuments, openThreadChanges } from "./views/diff.ts";
+import { DiffDocuments } from "./views/diff.ts";
 import { StatusBar } from "./views/statusBar.ts";
+import { T3Tab } from "./views/t3Tab.ts";
 import { ThreadsTree } from "./views/threadsTree.ts";
 
 /** Commands receive a thread id (string) or a tree node ({ thread: { id } }). */
@@ -25,10 +25,10 @@ const errorMessage = (e: unknown) => (e instanceof Error ? e.message : String(e)
 export function activate(ctx: vscode.ExtensionContext): void {
   const session = new Session(ctx.secrets);
   const diffs = new DiffDocuments();
-  const chat = new ChatController(session, diffs, ctx.extensionUri);
+  const tab = new T3Tab(session, diffs, ctx.extensionUri);
   const tree = new ThreadsTree(session);
   const statusBar = new StatusBar(session);
-  const notifier = new ApprovalNotifier(session, (id) => chat.isShowing(id), (id) => void chat.open(id));
+  const notifier = new ApprovalNotifier(session, (id) => tab.isShowing(id), (id) => tab.open(id));
 
   let follow: vscode.Disposable | undefined;
   const syncFollow = () => {
@@ -58,12 +58,12 @@ export function activate(ctx: vscode.ExtensionContext): void {
   ctx.subscriptions.push(
     session,
     diffs,
-    chat,
+    tab,
     tree,
     statusBar,
     notifier,
     { dispose: () => follow?.dispose() },
-    chat.onDidChangeThread((id) => {
+    tab.onDidChangeThread((id) => {
       statusBar.focus(id);
       if (id) void tree.reveal(id);
     }),
@@ -95,16 +95,12 @@ export function activate(ctx: vscode.ExtensionContext): void {
       if (ok === "Disconnect") await session.forget();
     }),
     command("t3Dock.refresh", () => session.reconnect()),
-    command("t3Dock.newThread", () => chat.open(null)),
-    command("t3Dock.openThread", (arg) => chat.open(threadIdFrom(arg))),
-    command("t3Dock.openChatInEditor", (arg) => chat.openInEditor(threadIdFrom(arg) ?? chat.currentThreadId)),
-    command("t3Dock.openThreadDiff", async () => {
-      const id = chat.currentThreadId;
-      if (id) await openThreadChanges(session, diffs, id);
-    }),
-    command("t3Dock.focusAttention", async () => {
+    command("t3Dock.open", () => tab.open(null)),
+    command("t3Dock.newThread", () => tab.newThread()),
+    command("t3Dock.openThread", (arg) => tab.open(threadIdFrom(arg))),
+    command("t3Dock.focusAttention", () => {
       const waiting = [...session.shell.threads.values()].find((t) => runStateOf(t) === "needs-input");
-      if (waiting) await chat.open(waiting.id);
+      if (waiting) tab.open(waiting.id);
     }),
     command("t3Dock.toggleFollow", () => {
       const config = vscode.workspace.getConfiguration("t3Dock");

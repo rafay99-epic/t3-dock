@@ -2,7 +2,6 @@
 // whenever the patch reverse-applies cleanly, so you can keep editing from the diff.
 import * as path from "node:path";
 import * as vscode from "vscode";
-import type { Session } from "../session.ts";
 import { findFilePatch, hunkSides, parseUnifiedDiff, reconstructBefore, type FilePatch } from "./patch.ts";
 
 const SCHEME = "t3dock-diff";
@@ -30,7 +29,6 @@ export class DiffDocuments implements vscode.TextDocumentContentProvider, vscode
   }
 }
 
-
 async function readText(uri: vscode.Uri): Promise<string | null> {
   try {
     return new TextDecoder().decode(await vscode.workspace.fs.readFile(uri));
@@ -51,45 +49,38 @@ async function sides(docs: DiffDocuments, root: string | null, patch: FilePatch)
   return [docs.put(patch.path, "before", fallback.before), docs.put(patch.path, "after", fallback.after)];
 }
 
-/** Opens one file_change turn item from the chat. */
-export async function openFileChange(session: Session, docs: DiffDocuments, threadId: string, item: { fileName: string; diffStr?: string | undefined; oldStr?: string | undefined; newStr?: string | undefined }): Promise<void> {
-  const root = session.workspaceRoot(threadId);
-  const relative = root && path.isAbsolute(item.fileName) ? path.relative(root, item.fileName) : item.fileName;
-  let patch: FilePatch | undefined;
-  if (item.diffStr) {
-    const text = item.diffStr.includes("diff --git") ? item.diffStr : `diff --git a/${relative} b/${relative}\n${item.diffStr}`;
-    patch = findFilePatch(parseUnifiedDiff(text), relative) ?? parseUnifiedDiff(text)[0];
-  }
-  if (!patch && item.oldStr !== undefined && item.newStr !== undefined) {
-    const left = docs.put(relative, "before", item.oldStr);
-    const right = docs.put(relative, "after", item.newStr);
-    await vscode.commands.executeCommand("vscode.diff", left, right, `${path.basename(relative)} (agent edit)`);
+/**
+ * Opens a unified patch from T3 (getTurnDiff / getFullThreadDiff, fetched by the tab) in the editor's
+ * diff views: one file with `filePath`, otherwise every file in the multi-file diff editor.
+ */
+export async function openPatch(
+  docs: DiffDocuments,
+  input: { readonly title: string; readonly patch: string; readonly workspaceRoot: string | null; readonly filePath?: string | undefined },
+): Promise<void> {
+  const root = input.workspaceRoot;
+  const patches = parseUnifiedDiff(input.patch);
+  if (input.filePath !== undefined) {
+    const relative = root && path.isAbsolute(input.filePath) ? path.relative(root, input.filePath) : input.filePath;
+    const patch = findFilePatch(patches, relative);
+    if (!patch) {
+      void vscode.window.showInformationMessage(`T3 has no recorded change for ${relative}.`);
+      return;
+    }
+    const [left, right] = await sides(docs, root, patch);
+    await vscode.commands.executeCommand("vscode.diff", left, right, `${path.basename(patch.path)} (T3 changes)`);
     return;
   }
-  if (!patch) patch = findFilePatch(parseUnifiedDiff(await session.threadDiff(threadId)), relative);
-  if (!patch) {
-    void vscode.window.showInformationMessage(`T3 has no recorded change for ${relative}.`);
-    return;
-  }
-  const [left, right] = await sides(docs, root, patch);
-  await vscode.commands.executeCommand("vscode.diff", left, right, `${path.basename(patch.path)} (T3 changes)`);
-}
-
-/** Opens every file the thread changed in the multi-file diff editor. */
-export async function openThreadChanges(session: Session, docs: DiffDocuments, threadId: string): Promise<void> {
-  const patches = parseUnifiedDiff(await session.threadDiff(threadId));
   if (!patches.length) {
     void vscode.window.showInformationMessage("No changes recorded for this thread yet.");
     return;
   }
-  const root = session.workspaceRoot(threadId);
   const entries = await Promise.all(
     patches.map(async (p) => {
       const [left, right] = await sides(docs, root, p);
       return [right, left, right] as const;
     }),
   );
-  const title = `T3: ${session.thread(threadId)?.title ?? "thread"} (${patches.length} files)`;
+  const title = `${input.title} (${patches.length} files)`;
   try {
     await vscode.commands.executeCommand("vscode.changes", title, entries);
   } catch {
