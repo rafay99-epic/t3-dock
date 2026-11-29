@@ -10,7 +10,7 @@
     "allowSyntheticDefaultImports": true,
     "esModuleInterop": true,
     "types": [],
-    "paths": { "~/*": ["../vendor/t3/apps/web/src/*"] }
+    "paths": { "~/*": ["../vendor/t3/apps/web/src/*"], "@pierre/words": ["./app/shims/pierre-words.ts"] }
   },
   "include": ["../webview", "../src/protocol.ts", "../src/t3tab/protocol.ts"]
 }

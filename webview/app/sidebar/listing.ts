@@ -92,28 +92,3 @@ export function sidebarListing(shell: ShellState, workspaceFolders: readonly str
   };
 }
 
-/**
- * The listed row standing in for a thread (T3's resolveListedAncestorThreadRef): a subagent or side
- * chat highlights its nearest listed ancestor. A broken chain resolves to the thread itself.
- */
-export function listedAncestorId(shell: ShellState, threadId: string | null): string | null {
-  if (threadId === null) return null;
-  const seen = new Set<string>();
-  let current = threadId;
-  let thread = shell.threads.get(current);
-  while (thread !== undefined && !isListedThread(thread, shell)) {
-    const parent = thread.lineage.parentThreadId ?? thread.delegatedFrom?.threadId ?? null;
-    if (parent === null || seen.has(current)) return threadId;
-    seen.add(current);
-    current = parent;
-    thread = shell.threads.get(current);
-  }
-  return thread === undefined ? threadId : current;
-}
-
-/** The project a new thread goes in: the active thread's, else the first open editor folder's. */
-export function newThreadProjectId(shell: ShellState, activeThreadId: string | null, folders: readonly SidebarFolder[]): string | null {
-  const active = activeThreadId === null ? undefined : shell.threads.get(activeThreadId);
-  if (active && shell.projects.has(active.projectId)) return active.projectId;
-  return (folders.find((f) => f.open) ?? folders[0])?.project.id ?? null;
-}

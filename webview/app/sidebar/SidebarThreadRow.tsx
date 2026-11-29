@@ -1,4 +1,4 @@
-// Thread rows. Ports T3's SidebarThreadRow "folder" and "slim" variants and SidebarSearchResultRow
+// Thread rows. Ports T3's SidebarThreadRow "folder" and "slim" variants
 // (apps/web/src/components/sidebar/SidebarThreadRow.tsx). Left out: hover settle/snooze actions,
 // rename, drag, the details tooltip, PR/terminal badges and jump hints.
 import { memo, type KeyboardEvent, type ReactNode } from "react";
@@ -217,72 +217,6 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: {
           <span className="inline-flex justify-end tabular-nums text-secondary-label">{trailing}</span>
         </span>
       </div>
-    </li>
-  );
-});
-
-/** A search hit (SidebarSearchResultRow): project icon, title and age, highlighted by keyboard or pointer. */
-export const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props: {
-  thread: EnvironmentThreadShell;
-  project: ProjectShell | null;
-  isSettled: boolean;
-  isHighlighted: boolean;
-  isRouteActive: boolean;
-  resultId: string;
-  onHighlight: () => void;
-  onSelect: () => void;
-}) {
-  const { thread } = props;
-  return (
-    <li ref={props.isHighlighted ? (node) => node?.scrollIntoView({ block: "nearest" }) : undefined} role="presentation" className="list-none">
-      <button
-        id={props.resultId}
-        type="button"
-        role="option"
-        tabIndex={-1}
-        aria-selected={props.isHighlighted}
-        aria-current={props.isRouteActive ? "page" : undefined}
-        aria-label={[thread.title, props.project?.title].filter(Boolean).join(", ")}
-        onMouseMove={props.onHighlight}
-        // Focus stays in the search box, as for Enter.
-        onPointerDown={(event) => event.preventDefault()}
-        onClick={props.onSelect}
-        className={cn(
-          "group/sidebar-row group/v2-row flex min-h-9 w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-1 text-left text-sm outline-none",
-          props.isHighlighted || props.isRouteActive
-            ? "bg-sidebar-row-active text-sidebar-foreground"
-            : "text-sidebar-muted-foreground/75 hover:bg-sidebar-row-hover hover:text-sidebar-foreground",
-        )}
-      >
-        {props.project ? (
-          <ProjectFavicon
-            project={props.project}
-            className={cn(
-              "size-4 shrink-0 transition-opacity",
-              props.isSettled &&
-                !props.isRouteActive &&
-                !props.isHighlighted &&
-                "opacity-40 grayscale group-hover/sidebar-row:opacity-100 group-hover/sidebar-row:grayscale-0",
-            )}
-          />
-        ) : null}
-        <span className="flex min-w-0 flex-1 flex-col">
-          <span className="flex min-w-0 items-center gap-2.5">
-            <span
-              className={cn(
-                "min-w-0 flex-1 truncate",
-                props.isSettled ? "font-normal" : "font-medium",
-                props.isSettled && !props.isHighlighted && !props.isRouteActive ? "text-secondary-label/70 group-hover/sidebar-row:text-foreground" : "text-foreground",
-              )}
-            >
-              {thread.title}
-            </span>
-            <span className="w-8 shrink-0 text-right text-xs text-muted-foreground/55 tabular-nums">
-              <RelativeTimeLabel timestamp={resolveThreadActivityTimestamp(thread)} />
-            </span>
-          </span>
-        </span>
-      </button>
     </li>
   );
 });

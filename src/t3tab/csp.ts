@@ -7,8 +7,7 @@ export function tabContentSecurityPolicy(input: { readonly nonce: string; readon
   const socket = `${server.protocol === "https:" ? "wss:" : "ws:"}//${server.host}`;
   return [
     "default-src 'none'",
-    // 'wasm-unsafe-eval' lets T3's @pierre/words compile its WebAssembly; JS eval stays blocked.
-    `script-src 'nonce-${input.nonce}' 'wasm-unsafe-eval'`,
+    `script-src 'nonce-${input.nonce}'`,
     `style-src ${input.assetSource} 'unsafe-inline'`,
     `font-src ${input.assetSource} data:`,
     `img-src ${input.assetSource} ${server.origin} data: blob:`,

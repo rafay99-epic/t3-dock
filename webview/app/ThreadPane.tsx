@@ -1,6 +1,7 @@
 // One thread: header, timeline and composer. Used for the main thread and for the side pane.
 // Keyed by thread id where it's rendered, so expansion and overlay state start fresh per thread.
 import { useEffect, useMemo, useState } from "react";
+import { ArrowLeftIcon } from "lucide-react";
 import type { OrchestrationV2ThreadProjection, ProviderApprovalDecision, RunAttemptId, RunId, RuntimeRequestId } from "@t3tools/contracts";
 import { deriveThreadCheckpointSummaries } from "@t3tools/client-runtime/state/thread-checkpoints";
 import { CommandId, RuntimeRequestId as RuntimeRequestIdSchema, ThreadId } from "@t3tools/contracts";
@@ -32,7 +33,7 @@ async function openTurnDiff(projection: OrchestrationV2ThreadProjection, runId: 
 
 const EMPTY_EXPANSION: TimelineExpansion = { runIds: new Set(), attemptIds: new Set(), workGroupIds: new Set() };
 
-export function ThreadPane({ threadId, onClose }: { threadId: string; onClose?: () => void }) {
+export function ThreadPane({ threadId, onClose, onBack }: { threadId: string; onClose?: () => void; onBack?: () => void }) {
   useEffect(() => t3.retainThread(threadId), [threadId]);
   const [expansion, setExpansion] = useState<TimelineExpansion>(EMPTY_EXPANSION);
   const [responding, setResponding] = useState<ReadonlySet<RuntimeRequestId>>(new Set());
@@ -84,6 +85,11 @@ export function ThreadPane({ threadId, onClose }: { threadId: string; onClose?: 
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-background">
       <header className="flex h-[52px] shrink-0 items-center gap-2 px-3 sm:px-5">
+        {onBack ? (
+          <button type="button" onClick={onBack} aria-label="Back to threads" title="Threads" className="-ms-1 rounded-md p-1 text-muted-foreground hover:bg-accent hover:text-foreground">
+            <ArrowLeftIcon className="size-4" />
+          </button>
+        ) : null}
         <ol className="flex min-w-0 flex-1 items-center gap-2 font-medium text-sm">
           {project ? <li className="shrink-0 text-muted-foreground">{project.title}</li> : null}
           {project ? <li className="text-icon-muted">/</li> : null}

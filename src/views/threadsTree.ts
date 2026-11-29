@@ -67,7 +67,10 @@ export class ThreadsTree implements vscode.TreeDataProvider<Node>, vscode.Dispos
       if (c.kind === "offline") banners.push({ kind: "banner", text: `${c.message}. Retrying in ${c.retryInSec}s`, retry: true });
       if (versionNotice) banners.push({ kind: "banner", text: versionNotice, retry: false });
       const folders = (vscode.workspace.workspaceFolders ?? []).map((f) => f.uri.fsPath);
-      return [...banners, ...groupForTree(shell, folders).map((group): Node => ({ kind: "project", group }))];
+      // Like the T3 tab: only the projects open in this window, unless none of them is a T3 project.
+      const groups = groupForTree(shell, folders);
+      const scoped = groups.some((g) => g.open) ? groups.filter((g) => g.open) : groups;
+      return [...banners, ...scoped.map((group): Node => ({ kind: "project", group }))];
     }
     if (node.kind !== "project") return [];
     const { threads } = node.group;

@@ -125,8 +125,11 @@ const workspace = readFileSync(path.join(src, "pnpm-workspace.yaml"), "utf8");
 const pinned = (name) => workspace.match(new RegExp(`^\\s+"?${name.replace("/", "\\/")}"?: (\\S+)$`, "m"))?.[1];
 const ours = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8"));
 const have = { ...ours.dependencies, ...ours.devDependencies };
+/** Packages replaced by a local stand-in (see scripts/build.mjs alias), so not installed. */
+const SHIMMED = new Set(["@pierre/words"]);
 let missing = 0;
 for (const [name, from] of [...npm].sort()) {
+  if (SHIMMED.has(name)) continue;
   const status = have[name] ?? have[`@types/${name}`] ? `have ${have[name] ?? have[`@types/${name}`]}` : (missing++, "MISSING");
   const pin = pinned(name);
   console.log(`${name.padEnd(28)} ${status}${pin ? `  (T3 pins ${pin})` : ""}  <- ${[...from][0]}${from.size > 1 ? ` +${from.size - 1}` : ""}`);

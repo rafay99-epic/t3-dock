@@ -90,6 +90,9 @@ export class T3Tab implements vscode.Disposable {
       case "error":
         this.session.log.error(`T3 tab: ${m.message}`);
         return;
+      case "project":
+        if (this.panel) this.panel.title = m.title ? `T3 · ${m.title}` : "T3";
+        return;
       case "focusThread":
         return this.setShown(m.threadId);
       case "openDiff":

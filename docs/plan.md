@@ -4,9 +4,12 @@ T3 is never modified. The extension is one more client of the server.
 
 ## v0.3: T3's own UI in one editor tab (current)
 
-Direction (2026-11-29): the chat must look and behave like T3 web, not an imitation of it. One UI in one
-editor tab: project sidebar, thread, and the side pane where a subagent or delegated thread opens next
-to its parent. Same in VS Code and Cursor.
+Direction (2026-11-29, revised): a native-feeling editor extension, like the Claude Code extension,
+with T3's look and behavior. The tab is scoped to the project open in the editor: its threads (home),
+then a thread rendered the T3 way (auto-collapsed commands and subagents, delegation, handoffs, model
+and provider icons), and a side pane where a child thread opens. No all-projects sidebar, no
+WebAssembly. T3's layout and accents on the editor's background and fonts; light or dark follows the
+editor theme. Same in VS Code and Cursor (editor tab).
 
 How:
 

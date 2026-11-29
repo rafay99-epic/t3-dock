@@ -25,6 +25,8 @@ export type TabWebviewMessage =
   | { readonly type: "connect" }
   /** An uncaught error in the tab, for the T3 Dock output log. */
   | { readonly type: "error"; readonly message: string }
+  /** The project the tab shows, for the tab title. */
+  | { readonly type: "project"; readonly title: string | null }
   /** The thread the tab shows, for the status bar timer and notification suppression. */
   | { readonly type: "focusThread"; readonly threadId: string | null }
   | { readonly type: "openFile"; readonly path: string; readonly line?: number }

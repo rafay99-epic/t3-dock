@@ -11,7 +11,8 @@ import { tabContentSecurityPolicy } from "../../src/t3tab/csp.ts";
 const root = path.resolve(import.meta.dirname, "../..");
 const [threadId = null, out = path.join(tmpdir(), "t3dock-preview.html")] = process.argv.slice(2);
 const token = readFileSync(path.join(homedir(), ".t3-dock-dev-token"), "utf8").trim();
-const init = { type: "init", baseUrl: "http://localhost:3773", token, workspaceFolders: [root], threadId };
+// T3DOCK_FOLDER=<path> previews as if that folder were open in the editor (the tab shows its project).
+const init = { type: "init", baseUrl: "http://localhost:3773", token, workspaceFolders: [process.env.T3DOCK_FOLDER ?? root], threadId };
 
 // "</script" would end the inline script early; in JS strings and regexes "<\/script" means the same.
 const bundle = process.env.T3DOCK_OUT ?? path.join(root, "out");

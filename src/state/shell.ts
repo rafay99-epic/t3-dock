@@ -100,7 +100,8 @@ export function groupForTree(state: ShellState, workspaceFolders: readonly strin
   for (const t of state.threads.values()) {
     if (isListedThread(t, state)) byProject.set(t.projectId, [...(byProject.get(t.projectId) ?? []), t]);
   }
-  const norm = (p: string) => p.replace(/[\\/]+$/, "");
+  // Case-insensitive: macOS and Windows paths are, and T3 and the editor can disagree on case.
+  const norm = (p: string) => p.replace(/[\\/]+$/, "").toLowerCase();
   const open = new Set(workspaceFolders.map(norm));
   return [...state.projects.values()]
     .map((project) => ({

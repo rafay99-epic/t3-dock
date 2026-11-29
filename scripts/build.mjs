@@ -42,6 +42,8 @@ const contexts = await Promise.all([
     target: "es2022",
     jsx: "automatic",
     plugins: [t3WebAlias],
+    // @pierre/words compiles WebAssembly on load; T3's code falls back without it (see the shim).
+    alias: { "@pierre/words": "./webview/app/shims/pierre-words.ts" },
     define: { "process.env.NODE_ENV": JSON.stringify(watch ? "development" : "production") },
   }),
 ]);

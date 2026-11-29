@@ -11,9 +11,6 @@ importers:
       '@noble/hashes':
         specifier: 1.8.0
         version: 1.8.0
-      '@pierre/words':
-        specifier: file:vendor/t3/apps/web/deps/pierre-words-0.2.2-t3.4-7c04b7f1.tgz
-        version: file:vendor/t3/apps/web/deps/pierre-words-0.2.2-t3.4-7c04b7f1.tgz(react@19.3.0)
       '@t3tools/client-runtime':
         specifier: link:vendor/t3/packages/client-runtime
         version: link:vendor/t3/packages/client-runtime
@@ -508,18 +505,6 @@ packages:
   '@parcel/watcher@2.5.1':
     resolution: {integrity: sha512-dfUnCxiN9H4ap84DvD2ubjw+3vUNpstxa0TneY/Paat8a3R4uQZDLSvWjmznAY/DoahqTHl9V46HF/Zs3F29pg==}
     engines: {node: '>= 10.0.0'}
-
-  '@pierre/words@file:vendor/t3/apps/web/deps/pierre-words-0.2.2-t3.4-7c04b7f1.tgz':
-    resolution: {integrity: sha512-EuIvU8imMY3c/deOHm9/gEh9VJga8R7jjWiIKfjKHbDXjgMo/O3NDN15H0dLc/vo+YTf/QpY0xinfnv7xpf7Rw==, tarball: file:vendor/t3/apps/web/deps/pierre-words-0.2.2-t3.4-7c04b7f1.tgz}
-    version: 0.2.2-t3.4
-    peerDependencies:
-      '@pierre/highlights': '>=0.5.1'
-      react: ^18.3.1 || ^19.0.0
-    peerDependenciesMeta:
-      '@pierre/highlights':
-        optional: true
-      react:
-        optional: true
 
   '@secretlint/config-creator@10.2.2':
     resolution: {integrity: sha512-BynOBe7Hn3LJjb3CqCHZjeNB09s/vgf0baBaHVw67w7gHF0d25c3ZsZ5+vv8TgwSchRdUCRrbbcq5i2B1fJ2QQ==}
@@ -2456,10 +2441,6 @@ snapshots:
       '@parcel/watcher-win32-arm64': 2.5.1
       '@parcel/watcher-win32-ia32': 2.5.1
       '@parcel/watcher-win32-x64': 2.5.1
-
-  '@pierre/words@file:vendor/t3/apps/web/deps/pierre-words-0.2.2-t3.4-7c04b7f1.tgz(react@19.3.0)':
-    optionalDependencies:
-      react: 19.3.0
 
   '@secretlint/config-creator@10.2.2':
     dependencies:

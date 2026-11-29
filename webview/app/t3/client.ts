@@ -34,6 +34,8 @@ export interface T3State {
   /** A child thread (subagent, delegated, side chat) open beside the active one. */
   readonly sideThreadId: string | null;
   readonly workspaceFolders: readonly string[];
+  /** The project the tab shows when several open folders are T3 projects; null picks the first. */
+  readonly projectId: string | null;
   /** A new thread being written in this project (T3's draft screen), shown instead of a thread. */
   readonly draft: { readonly projectId: string } | null;
 }
@@ -47,6 +49,7 @@ export const t3Store = createStore<T3State>(() => ({
   sideThreadId: null,
   workspaceFolders: [],
   draft: null,
+  projectId: null,
 }));
 
 export function useT3<T>(selector: (state: T3State) => T): T {
