@@ -240,5 +240,6 @@ test("built payloads satisfy T3's own schemas", async () => {
   }
   const launch = launchInput({ projectId: "p-1", text: "Go", images, contexts: [...contexts], environmentId: "env-1", modelSelection: selection, runtimeMode: "auto", interactionMode: "default", workspace: { type: "root" } });
   assert.ok(Schema.is(OrchestrationV2ThreadLaunchInput)(launch));
+  assert.ok(launch.threadId, "uploaded attachments are claimed against the launch thread id");
   assert.ok(Schema.is(SecretRequestAnswerInput)(secretAnswer("t-1", "item-1", { secret: "x" }, false)));
 });
