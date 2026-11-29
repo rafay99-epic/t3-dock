@@ -1,0 +1,77 @@
+{
+  "name": "t3-dock",
+  "displayName": "T3 Dock",
+  "description": "T3 Code docked next to your editor, with the editor following the agent's edits.",
+  "version": "0.1.0",
+  "publisher": "rafay99",
+  "license": "UNLICENSED",
+  "private": true,
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "main": "./out/extension.js",
+  "activationEvents": [
+    "onStartupFinished",
+    "onWebviewPanel:t3Dock"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "t3Dock.open",
+        "title": "Open",
+        "category": "T3"
+      },
+      {
+        "command": "t3Dock.reload",
+        "title": "Reload Panel",
+        "category": "T3"
+      },
+      {
+        "command": "t3Dock.toggleFollow",
+        "title": "Toggle Follow Agent Edits",
+        "category": "T3"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "t3Dock.open",
+        "key": "ctrl+alt+cmd+t",
+        "mac": "ctrl+alt+cmd+t",
+        "win": "ctrl+alt+shift+t",
+        "linux": "ctrl+alt+shift+t"
+      }
+    ],
+    "configuration": {
+      "title": "T3 Dock",
+      "properties": {
+        "t3Dock.url": {
+          "type": "string",
+          "default": "http://localhost:3773",
+          "description": "URL of the running T3 Code server."
+        },
+        "t3Dock.follow": {
+          "type": "boolean",
+          "default": true,
+          "description": "Open files as they change on disk and highlight the changed lines."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "tsc -p .",
+    "watch": "tsc -p . --watch",
+    "package": "pnpm build && vsce package --no-dependencies --skip-license --allow-missing-repository -o t3-dock.vsix"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/vscode": "~1.90.0",
+    "@vscode/vsce": "^3.2.0",
+    "typescript": "^5.7.0"
+  },
+  "dependencies": {
+    "effect": "4.0.5"
+  }
+}
