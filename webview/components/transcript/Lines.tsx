@@ -3,6 +3,7 @@ import type { TranscriptRow } from "../../../src/panel/protocol.ts";
 import { send } from "../../bridge.ts";
 import { TurnActions } from "../agents/TurnActions.tsx";
 import { formatDuration } from "../format.ts";
+import { StatusIcon } from "../icons.tsx";
 import { useOpen } from "./uiState.ts";
 
 type Row<K extends TranscriptRow["kind"]> = Extract<TranscriptRow, { kind: K }>;
@@ -44,22 +45,35 @@ export function turnLabel(row: Pick<Row<"turn">, "durationMs" | "failed" | "inte
 
 const filesLabel = (n: number) => (n > 0 ? `${n} ${n === 1 ? "file" : "files"} changed` : null);
 
-/** "Worked for 4m 12s · 3 files changed", folding the turn's steps, with Open diff and turn actions. */
+/**
+ * "Worked for 4m 12s · 3 files changed", folding the turn's steps, with Open diff and turn actions.
+ * The text stays muted; only the icon carries a failure (red error). A line with nothing to fold
+ * leads with its status icon (check, or circle-slash when stopped) where the chevron would be.
+ */
 export function TurnRow({ row }: { row: Row<"turn"> }) {
   const [open, setOpen] = useOpen(row.id, turnOpenByDefault(row));
   const label = turnLabel(row);
   const folds = (row.foldedIds?.length ?? 0) > 0;
   const files = filesLabel(row.filesChanged);
   return (
-    <div className={`turn${row.failed ? " failed" : ""}`}>
+    <div className="turn">
       {folds ? (
         <FoldLine open={open} onToggle={() => setOpen(!open)}>
+          {row.failed ? <StatusIcon status="failed" /> : null}
           <span>{label}</span>
         </FoldLine>
       ) : (
-        <span className="fold-line static">{label}</span>
+        <span className="fold-line static">
+          <StatusIcon status={row.failed ? "failed" : row.interrupted ? "stopped" : "done"} />
+          <span>{label}</span>
+        </span>
       )}
-      {files ? <span className="turn-files">{files}</span> : null}
+      {files ? (
+        <>
+          <span aria-hidden>·</span>
+          <span className="turn-files">{files}</span>
+        </>
+      ) : null}
       {row.diffable ? (
         <button type="button" className="link turn-diff" onClick={() => send({ type: "openTurnDiff", runId: row.runId })}>
           Open diff
@@ -73,10 +87,10 @@ export function TurnRow({ row }: { row: Row<"turn"> }) {
 
 const DIVIDER_ICON: Record<Row<"divider">["icon"], string> = {
   compaction: "fold",
-  model: "symbol-event",
+  model: "arrow-swap",
   handoff: "arrow-swap",
   fork: "repo-forked",
-  interrupt: "debug-stop",
+  interrupt: "circle-slash",
   info: "info",
 };
 

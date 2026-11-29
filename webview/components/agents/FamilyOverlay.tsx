@@ -1,11 +1,13 @@
 // The Agents overlay: the open thread's whole family (orchestrator, delegated threads, subagents, forks
 // and side chats) with status, click to open; plus the thread's agent actions: hand off to another
-// model, fork, side chat, and merge back from a side chat.
+// model, fork, side chat, and merge back from a side chat. Escape closes it and focus goes back to the
+// header's Agents button.
 import { useEffect, useRef, useState } from "react";
 import type { FamilyMemberView, ThreadHeaderView } from "../../../src/panel/protocol.ts";
 import { send } from "../../bridge.ts";
 import { useStore } from "../../store.ts";
-import { STATUS_ICON, byProvider, describeModel, elapsed, isLive, modelKey, useNow } from "./agentFormat.ts";
+import { StatusIcon } from "../icons.tsx";
+import { STATUS_LABEL, byProvider, describeModel, elapsed, isLive, metaText, modelKey, useNow } from "./agentFormat.ts";
 
 const ROLE: Record<FamilyMemberView["role"], string> = {
   orchestrator: "Orchestrator",
@@ -21,8 +23,13 @@ export function FamilyOverlay({ header, members, onClose, onRefresh }: { header:
   const now = useNow(members?.some((m) => isLive(m.status)) ?? false);
   const sideChat = members?.find((m) => m.current)?.role === "sideChat";
 
+  // Focus Close on open; on close, back to the Agents button (AgentsButton.tsx) that opened the overlay.
   useEffect(() => {
     close.current?.focus();
+    return () => document.querySelector<HTMLButtonElement>("button.agents-button")?.focus();
+  }, []);
+
+  useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };
@@ -36,14 +43,14 @@ export function FamilyOverlay({ header, members, onClose, onRefresh }: { header:
   };
 
   return (
-    <div className="family-overlay" role="dialog" aria-modal="true" aria-label="Agents">
+    <div className="family-overlay" role="dialog" aria-modal="true" aria-label={`Agents · ${header.title}`}>
       <header className="bar">
-        <h1>Agents</h1>
+        <h1 title={header.title}>Agents · {header.title}</h1>
         <button type="button" className="icon" aria-label="Refresh" title="Refresh" onClick={onRefresh}>
-          <i className="codicon codicon-refresh" />
+          <i className="codicon codicon-refresh" aria-hidden />
         </button>
         <button ref={close} type="button" className="icon" aria-label="Close" title="Close" onClick={onClose}>
-          <i className="codicon codicon-close" />
+          <i className="codicon codicon-close" aria-hidden />
         </button>
       </header>
       {members === null ? (
@@ -86,7 +93,6 @@ export function FamilyOverlay({ header, members, onClose, onRefresh }: { header:
 function FamilyRow({ member, now, onOpen }: { member: FamilyMemberView; now: number; onOpen: () => void }) {
   const catalog = useStore((s) => s.models);
   const model = describeModel(member.model, catalog);
-  const status = STATUS_ICON[member.status];
   const time = elapsed(member.status, member.startedAt, member.completedAt, now);
   return (
     <li>
@@ -99,10 +105,15 @@ function FamilyRow({ member, now, onOpen }: { member: FamilyMemberView; now: num
         disabled={member.current}
         onClick={onOpen}
       >
-        <i className={`codicon codicon-${status.icon}`} aria-label={status.label} title={status.label} />
+        <StatusIcon status={member.status} />
         <span className="family-main">
           <span className="family-title">{member.title}</span>
-          <span className="family-meta">{[ROLE[member.role], model?.name].filter(Boolean).join(" · ")}</span>
+          <span className="family-meta">
+            <span className="agent-status" data-status={member.status}>
+              {STATUS_LABEL[member.status]}
+            </span>
+            {` · ${metaText(member.title, ROLE[member.role], model?.name)}`}
+          </span>
         </span>
         {time ? <span className="family-time">{time}</span> : null}
       </button>
@@ -134,37 +145,43 @@ function HandOffForm({ header, onDone, onCancel }: { header: ThreadHeaderView; o
         submit();
       }}
     >
-      <textarea
-        className="handoff-task"
-        placeholder="What should the other model do?"
-        rows={3}
-        value={task}
-        onChange={(e) => setTask(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) submit();
-        }}
-      />
+      <label className="handoff-field">
+        <span>Task</span>
+        <textarea
+          className="handoff-task"
+          placeholder="What should the other model do?"
+          rows={3}
+          value={task}
+          onChange={(e) => setTask(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) submit();
+          }}
+        />
+      </label>
       {catalog.length === 0 ? (
         <p className="family-note">No models from the server yet.</p>
       ) : (
-        <select className="handoff-model" aria-label="Model" value={choice} onChange={(e) => setChoice(e.target.value)}>
-          {[...byProvider(catalog)].map(([provider, options]) => (
-            <optgroup key={provider} label={provider}>
-              {options.map((m) => (
-                <option key={modelKey(m)} value={modelKey(m)}>
-                  {m.label}
-                </option>
-              ))}
-            </optgroup>
-          ))}
-        </select>
+        <label className="handoff-field">
+          <span>Model</span>
+          <select className="handoff-model" value={choice} onChange={(e) => setChoice(e.target.value)}>
+            {[...byProvider(catalog)].map(([provider, options]) => (
+              <optgroup key={provider} label={provider}>
+                {options.map((m) => (
+                  <option key={modelKey(m)} value={modelKey(m)}>
+                    {m.label}
+                  </option>
+                ))}
+              </optgroup>
+            ))}
+          </select>
+        </label>
       )}
       <div className="handoff-buttons">
-        <button type="button" className="link" onClick={onCancel}>
-          Cancel
-        </button>
         <button type="submit" className="primary" disabled={!ready}>
           Hand off
+        </button>
+        <button type="button" className="secondary" onClick={onCancel}>
+          Cancel
         </button>
       </div>
     </form>

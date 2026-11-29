@@ -163,7 +163,8 @@ export function Transcript({ hasEarlier }: { hasEarlier: boolean }) {
           {loading ? "Loading..." : "Load earlier turns"}
         </button>
       ) : null}
-      <div ref={list} className="vlist">
+      {/* A live log: screen readers announce rows as they're added (new rows, not edits to streaming ones). */}
+      <div ref={list} className="vlist" role="log" aria-live="polite" aria-relevant="additions" aria-label="Transcript">
         <div style={{ height: padTop }} aria-hidden />
         {windowIds.map((id) => (
           <MeasuredRow key={id} id={id} observer={observer} />

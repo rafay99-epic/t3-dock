@@ -535,14 +535,14 @@ const base: readonly Scenario[] = [
     shows: "Search with no matches.",
     look: "'No threads match.' message; search field state.",
     messages: project(),
-    actions: [{ fill: ".search", value: "kubernetes" }],
+    actions: [{ fill: ".search input", value: "kubernetes" }],
   },
   {
     name: "threads-search-hits",
     shows: "Search with matches, including rows from folded shelves.",
     look: "Shelves auto-expand while searching; matched rows only.",
     messages: project(),
-    actions: [{ fill: ".search", value: "de" }],
+    actions: [{ fill: ".search input", value: "de" }],
   },
   {
     name: "threads-empty-project",
@@ -860,7 +860,7 @@ const base: readonly Scenario[] = [
     shows: "The header model chip's picker open: provider groups, current model checked, effort control.",
     look: "Group headers with provider icons, selected row, effort segmented control, filter field focus, popover edges at 420px.",
     messages: open(AUDIT, SMALL_ROWS),
-    actions: [{ click: ".subbar .model-chip button" }],
+    actions: [{ click: ".composer .model-chip button" }],
   },
   {
     name: "composer-permission-select",

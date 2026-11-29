@@ -1,14 +1,41 @@
-/* Markdown extras: code blocks with a copy bar, file links. Base markdown styles live in panel.css. */
-.markdown .codeblock { margin: 0.5em 0; border-radius: var(--radius); background: var(--vscode-textCodeBlock-background); overflow: hidden; }
-.markdown .codeblock pre { margin: 0; border-radius: 0; padding: 4px 10px 8px; }
-.markdown .codeblock-bar { display: flex; align-items: center; justify-content: space-between; padding: 2px 4px 0 10px; min-height: 22px; }
-.markdown .codeblock-lang { font-size: 11px; color: var(--vscode-descriptionForeground); }
-.markdown .codeblock-bar button.icon { opacity: 0; }
-.markdown .codeblock:hover .codeblock-bar button.icon, .markdown .codeblock-bar button.icon:focus-visible { opacity: 1; }
-.markdown .file-link, .markdown .file-anchor { color: var(--vscode-textLink-foreground); font: inherit; text-align: left; }
+/* Markdown extras: headings, links, code blocks with an insert/copy bar, task icons, file links.
+   Base markdown styles live in panel.css; rules here override them where the two overlap. */
+.markdown h1, .markdown h2, .markdown h3 { font-weight: 600; }
+.markdown h1 { font-size: 1.2em; }
+.markdown h2 { font-size: 1.1em; }
+.markdown h3 { font-size: 1em; }
+
+/* Links: a quiet underline at rest, full on hover. External links carry a small link-external mark. */
+.markdown a, .markdown .file-anchor { color: var(--link); text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); text-underline-offset: 2px; }
+.markdown a:hover, .markdown .file-anchor:hover { text-decoration-color: currentColor; }
+.markdown a .codicon-link-external { font-size: 10px; margin-left: 2px; vertical-align: baseline; }
+.markdown .file-link, .markdown .file-anchor { color: var(--link); font: inherit; text-align: left; }
 .markdown .file-link code { color: inherit; }
-.markdown .file-link:hover, .markdown .file-anchor:hover { text-decoration: underline; }
-.markdown input[type="checkbox"] { margin: 0 4px 0 0; vertical-align: middle; }
-.markdown li:has(> input[type="checkbox"]) { list-style: none; margin-left: -1.2em; }
+.markdown .file-link:hover { text-decoration: underline dotted; text-underline-offset: 2px; }
+
+/* Inline code in the editor's preformatted colors. */
+.markdown :not(pre) > code { font-size: 0.92em; background: var(--vscode-textPreformat-background, var(--code-bg)); color: var(--vscode-textPreformat-foreground, inherit); }
+
+/* Code blocks: bordered so they hold their shape on light themes where the block matches the sidebar. */
+.markdown .codeblock { margin: 0.5em 0; border: 1px solid var(--vscode-widget-border, var(--border)); border-radius: var(--radius); background: var(--vscode-textCodeBlock-background); overflow: hidden; }
+.markdown .codeblock pre { margin: 0; border-radius: 0; padding: 4px 10px 8px; font-size: var(--fs-small); line-height: 1.45; }
+.markdown .codeblock pre code { font-size: inherit; }
+.markdown .codeblock-bar { display: flex; align-items: center; justify-content: flex-start; padding: 2px 4px 0 10px; min-height: 22px; }
+.markdown .codeblock-lang { margin-right: auto; font-size: var(--fs-meta); color: var(--vscode-descriptionForeground); }
+.markdown .codeblock-bar button.icon { opacity: 0.55; }
+.markdown .codeblock-bar button.icon:hover, .markdown .codeblock-bar button.icon:focus-visible { opacity: 1; }
+
+/* Tables: header row on the code background. */
+.markdown th { background: var(--code-bg); text-align: left; font-weight: 600; }
+
+/* Task lists: codicons in place of native checkboxes. */
+.markdown .task-list-item { list-style: none; margin-left: -1.2em; }
+.markdown .task-icon { font-size: 14px; margin-right: 4px; vertical-align: -2px; color: var(--muted); }
+.markdown .task-icon.done { color: var(--success); }
+
 .markdown hr { border: 0; border-top: 1px solid var(--vscode-panel-border, var(--vscode-widget-border)); margin: 0.8em 0; }
 .markdown img { max-width: 100%; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .markdown .codeblock-bar button.icon { transition: opacity 80ms linear, background-color 80ms linear, color 80ms linear; }
+}

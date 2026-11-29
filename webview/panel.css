@@ -1,6 +1,7 @@
 /* The panel's look comes from the editor theme: every color is a --vscode-* variable, fonts are the
    editor's, icons are codicons. Status colors use the theme's chart/charts and error tokens. No
-   continuously repainting animations: the only spin is codicon-loading, which VS Code also uses. */
+   continuously repainting animations: the only loop is codicon-modifier-spin, which VS Code also uses;
+   transitions and popover entrances are one-shot and only run without prefers-reduced-motion. */
 :root {
   --gap: 8px;
   --radius: 6px;
@@ -36,6 +37,8 @@ body.vscode-light { --muted: color-mix(in srgb, var(--vscode-descriptionForegrou
 .status-queued, .status-stopped { color: var(--muted); }
 .status-done { color: var(--success); }
 .status-failed { color: var(--failed); }
+/* Legacy hook for spinners still marked `codicon ... running`; text never gets the run color. */
+.codicon.running { color: var(--running); }
 @media (prefers-reduced-motion: reduce) { .codicon-modifier-spin { animation: none; } }
 
 * { box-sizing: border-box; }
@@ -49,77 +52,140 @@ body {
   overflow: hidden;
 }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
-:focus-visible { outline: 1px solid var(--focus); outline-offset: -1px; }
 code, pre, .mono { font-family: var(--vscode-editor-font-family); font-size: var(--vscode-editor-font-size); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+/* Times and counts line up as they tick. */
+.row .meta, .pr-chip, .run-time, .work-time, .entry-dim, .turn, .agent-time { font-variant-numeric: tabular-nums; }
+
+/* Focus: 1px ring outside controls; inset for list rows and fields (they sit edge to edge), 2px wide
+   on rows, options and fold lines, and 2px clear of primary buttons and Send. */
+:focus-visible { outline: 1px solid var(--focus); outline-offset: 1px; }
+.row:focus-visible, .entry:focus-visible, .family-row:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible { outline-offset: -1px; }
+.row:focus-visible, .option:focus-visible, .fold-line:focus-visible { outline-width: 2px; }
+button.primary:focus-visible, .composer-send:focus-visible { outline-offset: 2px; }
 
 .app { display: flex; flex-direction: column; height: 100%; }
 
-/* Buttons */
-button.primary {
-  background: var(--vscode-button-background);
-  color: var(--vscode-button-foreground);
-  border-radius: 2px;
-  padding: 4px 12px;
-}
-button.primary:hover { background: var(--vscode-button-hoverBackground); }
+/* Buttons. The border is transparent unless the theme draws button edges (high contrast). */
+button.primary, button.secondary, .composer-send { border: 1px solid var(--vscode-button-border, var(--vscode-contrastBorder, transparent)); }
+button.primary, button.secondary { border-radius: 2px; padding: 3px 12px; }
+button.primary { background: var(--vscode-button-background); color: var(--vscode-button-foreground); }
+button.primary:hover:not(:disabled) { background: var(--vscode-button-hoverBackground); }
+/* Disabled primaries stay readable (no fade below 3:1): disabled text on the secondary fill. */
+button.primary:disabled { background: var(--vscode-button-secondaryBackground); color: var(--vscode-disabledForeground); cursor: default; }
+button.secondary { background: var(--vscode-button-secondaryBackground); color: var(--vscode-button-secondaryForeground); }
+button.secondary:hover:not(:disabled) { background: var(--vscode-button-secondaryHoverBackground); }
 button.icon { width: 22px; height: 22px; display: inline-grid; place-items: center; border-radius: 4px; color: var(--muted); flex: none; }
 button.icon:hover { background: var(--vscode-toolbar-hoverBackground); color: var(--fg); }
 button.link { color: var(--link); }
 button.link:hover { text-decoration: underline; }
 
-/* Banners and empty states */
-.banner { display: flex; align-items: center; gap: var(--gap); padding: 6px 10px; border-bottom: 1px solid var(--border); font-size: 12px; }
-.banner > span { flex: 1; min-width: 0; }
-.banner.warning { color: var(--attention); }
-.banner.error { color: var(--failed); }
+/* Motion: color fades and one-shot popover entrances, only when the user hasn't asked for less. */
+@media (prefers-reduced-motion: no-preference) {
+  button, .row, .entry, .option, .family-row, .composer-toggle, .model-list button { transition: background-color 80ms linear, color 80ms linear; }
+  .model-picker, .pr-menu, .composer-suggest { animation: popover-in 120ms ease-out; }
+}
+@keyframes popover-in {
+  from { opacity: 0; translate: 0 2px; }
+}
+.row:active, .family-row:active { background: var(--vscode-list-inactiveSelectionBackground); }
+
+/* High contrast: dashed hover edges, solid edges on whatever is selected, visible card borders. */
+body:is(.vscode-high-contrast, .vscode-high-contrast-light) {
+  & :is(.row, .option, .entry, .family-row, .model-list button, .composer-suggest button, .pr-menu > button):hover:not(:focus-visible) {
+    outline: 1px dashed var(--vscode-contrastActiveBorder, transparent);
+    outline-offset: -1px;
+  }
+  & :is(.option.picked, .family-row.current, .model-list button.selected, .model-effort button.selected, .composer-suggest button.active, .composer-toggle.on):not(:focus-visible) {
+    outline: 1px solid var(--vscode-contrastActiveBorder, transparent);
+    outline-offset: -1px;
+  }
+  & :is(.card, .agent-card) { border-color: var(--vscode-contrastBorder, var(--border)); }
+  & .agent-card:is([data-status="running"], [data-status="waiting"], [data-status="failed"]) { border-color: var(--vscode-contrastActiveBorder, var(--border)); }
+}
+
+/* Banners: the theme's validation colors; text stays --fg, the icon carries the tone. */
+.banner {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--gap);
+  margin: 8px 8px 0;
+  padding: 5px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-size: var(--fs-small);
+  flex: none;
+}
+.banner > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.banner > .codicon { margin-top: 1px; }
+.banner.warning { background: var(--vscode-inputValidation-warningBackground); border-color: var(--vscode-inputValidation-warningBorder, var(--attention)); }
+.banner.warning > .codicon { color: var(--attention); }
+.banner.error { background: var(--vscode-inputValidation-errorBackground); border-color: var(--vscode-inputValidation-errorBorder, var(--failed)); }
+.banner.error > .codicon { color: var(--failed); }
+
+/* Empty states */
 .empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 24px; text-align: center; color: var(--muted); }
-.empty .codicon { font-size: 28px; }
+.empty > .codicon { font-size: 28px; }
 .empty p { margin: 0; max-width: 260px; }
+.empty .detail { font-size: var(--fs-small); margin-top: -6px; }
 
-/* Header bar */
-.bar { display: flex; align-items: center; gap: 6px; padding: 6px 8px 6px 12px; min-height: 35px; border-bottom: 1px solid var(--border); flex: none; }
-.bar h1 { margin: 0; font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
-.bar select { flex: 1; min-width: 0; background: transparent; color: var(--fg); border: 0; font-weight: 600; font-size: 13px; }
+/* Header bar. A size container: narrow headers drop the PR words (editor.css). */
+.bar { display: flex; align-items: center; gap: 6px; padding: 6px 8px 6px 12px; min-height: 35px; border-bottom: 1px solid var(--border); flex: none; container-type: inline-size; }
+.bar h1 { margin: 0; font-size: 1em; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
+.bar select { flex: 1; min-width: 0; background: transparent; color: var(--fg); border: 0; font-weight: 600; font-size: 1em; }
 .bar .crumbs { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.bar .crumbs .parent { font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bar .crumbs .parent { font-size: var(--fs-meta); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.run-status { display: inline-flex; align-items: center; gap: 4px; flex: none; }
+.run-time { color: var(--muted); font-size: var(--fs-meta); }
 
-/* Thread list */
-.threads { display: flex; flex-direction: column; min-height: 0; flex: 1; }
-.search {
-  margin: 8px 10px 4px;
-  padding: 4px 8px;
+/* Thread list. A size container so rows can shed detail when the sidebar is narrow. */
+.threads { display: flex; flex-direction: column; min-height: 0; flex: 1; container-type: inline-size; }
+.search { position: relative; margin: 4px 8px; display: flex; align-items: center; }
+.search > .codicon-search { position: absolute; left: 6px; color: var(--muted); pointer-events: none; }
+.search input {
+  flex: 1;
+  min-width: 0;
+  padding: 3px 26px 3px 24px;
   background: var(--input-bg);
   color: var(--input-fg);
   border: 1px solid var(--input-border);
-  border-radius: 2px;
+  border-radius: var(--radius);
   font: inherit;
 }
-.search:focus { outline: 1px solid var(--focus); outline-offset: -1px; }
+.search input::-webkit-search-cancel-button { display: none; }
+.search > button.icon { position: absolute; right: 2px; }
 ul.rows { list-style: none; margin: 0; padding: 2px 4px; overflow-y: auto; }
 .threads > ul.rows { flex: 1; min-height: 0; }
+.shelf ul.rows { padding: 0 0 0 14px; }
 .row { width: 100%; display: flex; align-items: center; gap: 6px; padding: 3px 8px; border-radius: 4px; text-align: left; min-height: 24px; }
 .row:hover { background: var(--hover); }
-.row .title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.row .meta { color: var(--muted); font-size: 11px; white-space: nowrap; }
-.row .agents { display: inline-flex; align-items: center; gap: 2px; color: var(--running); font-size: 11px; }
-.row.running > .codicon { color: var(--running); }
-.row.attention > .codicon, .row.attention .meta { color: var(--attention); }
-.row.failed > .codicon, .row.failed .meta { color: var(--failed); }
+.row > .codicon { flex: none; }
+.row .title { flex: 1; min-width: 10ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row.unread .title { font-weight: 600; }
+.row .unread-dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--vscode-focusBorder); }
+.row .meta { color: var(--muted); font-size: var(--fs-meta); white-space: nowrap; min-width: 4em; text-align: right; }
+.row .agents { display: inline-flex; align-items: center; gap: 2px; color: var(--muted); font-size: var(--fs-meta); flex: none; }
+.row .agents > .codicon { color: var(--running); }
+.row.attention .meta { color: var(--warn-fg); }
+.row.failed .meta { color: var(--error-fg); }
 .row.idle > .codicon { color: var(--muted); }
-.shelf > button { width: 100%; display: flex; align-items: center; gap: 4px; padding: 6px 6px 2px; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; }
+@container (max-width: 340px) {
+  .row .agents-n, .row .pr-number { display: none; }
+}
+.shelf > button { width: 100%; display: flex; align-items: center; gap: 4px; padding: 6px 6px 2px; color: var(--muted); font-size: var(--fs-meta); text-transform: uppercase; letter-spacing: 0.04em; }
 .shelf .count { margin-left: auto; }
 .none { padding: 16px; color: var(--muted); text-align: center; }
+.none button.link { display: block; margin: 4px auto 0; }
 
 /* Thread and transcript */
 .thread { display: flex; flex-direction: column; min-height: 0; flex: 1; }
 .transcript { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 12px 12px; display: flex; flex-direction: column; gap: 8px; }
-.earlier { align-self: center; color: var(--link); font-size: 12px; padding: 2px 8px; border-radius: 10px; border: 1px solid var(--border); }
+.earlier { align-self: center; color: var(--link); font-size: var(--fs-small); padding: 2px 8px; border-radius: 10px; border: 1px solid var(--border); }
 .earlier:disabled { color: var(--muted); }
 .msg { overflow-wrap: anywhere; }
 .msg.user { align-self: flex-end; max-width: 88%; background: var(--bubble); border: 1px solid var(--border); border-radius: 10px 10px 2px 10px; padding: 6px 10px; white-space: pre-wrap; }
-.msg.unknown { color: var(--muted); font-size: 11px; }
-.msg.notice.error { color: var(--failed); font-size: 12px; }
-.running { color: var(--running); }
+.msg.unknown { color: var(--muted); font-size: var(--fs-meta); }
+.msg.notice.error { color: var(--error-fg); font-size: var(--fs-small); }
 
 /* Markdown */
 .markdown > :first-child { margin-top: 0; }
@@ -135,5 +201,3 @@ ul.rows { list-style: none; margin: 0; padding: 2px 4px; overflow-y: auto; }
 .markdown table { border-collapse: collapse; display: block; overflow-x: auto; }
 .markdown th, .markdown td { border: 1px solid var(--border); padding: 3px 8px; }
 .markdown h1, .markdown h2, .markdown h3 { font-size: 1.05em; margin: 0.8em 0 0.3em; }
-.subbar { display: flex; align-items: center; gap: 6px; padding: 0 12px; flex: none; }
-.subbar:empty { display: none; }

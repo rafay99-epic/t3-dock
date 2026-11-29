@@ -55,6 +55,19 @@ export function matchItems<T>(items: readonly T[], query: string, labelOf: (item
   return [...starts, ...contains].slice(0, limit);
 }
 
+/**
+ * The next active option in a listbox driven from a text field (model filter, @ and $ suggestions):
+ * Up/Down wrap, Home/End jump to the ends. Null for keys the list doesn't handle.
+ */
+export function listMove(key: string, active: number, count: number): number | null {
+  if (count === 0) return null;
+  if (key === "ArrowDown") return (active + 1) % count;
+  if (key === "ArrowUp") return (active + count - 1) % count;
+  if (key === "Home") return 0;
+  if (key === "End") return count - 1;
+  return null;
+}
+
 export const RUNTIME_MODES: readonly { readonly value: RuntimeModeValue; readonly label: string; readonly title: string }[] = [
   { value: "approval-required", label: "Ask first", title: "Ask before running commands and editing files" },
   { value: "auto-accept-edits", label: "Accept edits", title: "Edit files freely, ask before commands" },

@@ -1,10 +1,11 @@
 // A work group: one summary line ("Ran 4 commands, edited 2 files") that opens to its entries. Commands
 // expand to their output (tail inline, full output on demand, live output while running and open);
-// edits open the native diff; reads open the file.
-import { useEffect } from "react";
-import type { TranscriptRow, WorkEntryView } from "../../../src/panel/protocol.ts";
+// edits open the native diff; reads open the file. Red marks only the status icon and the exit badge.
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import type { ItemStatus, TranscriptRow, WorkEntryView } from "../../../src/panel/protocol.ts";
 import { send } from "../../bridge.ts";
 import { formatDuration } from "../format.ts";
+import { StatusIcon } from "../icons.tsx";
 import { FoldLine } from "./Lines.tsx";
 import { useCommandOutput, useOpen } from "./uiState.ts";
 
@@ -17,10 +18,10 @@ const dirname = (path: string) => {
   return parts.length > 1 ? parts.slice(-3, -1).join("/") : "";
 };
 
-function StatusIcon({ status, idle }: { status: WorkEntryView["status"]; idle: string }) {
-  if (status === "running") return <i className="codicon codicon-loading codicon-modifier-spin status running" aria-label="Running" />;
-  if (status === "failed") return <i className="codicon codicon-error status failed" aria-label="Failed" />;
-  return <i className={`codicon codicon-${idle} status`} aria-hidden />;
+/** The shared spinner or error icon while running or failed; the kind's own muted icon (`idle`) once done. */
+function EntryIcon({ status, idle }: { status: ItemStatus; idle: string }) {
+  if (status === "done") return <i className={`codicon codicon-${idle} idle`} aria-hidden />;
+  return <StatusIcon status={status} label={status === "running" ? "Running" : "Failed"} />;
 }
 
 export function WorkRow({ row }: { row: WorkRowView }) {
@@ -29,7 +30,7 @@ export function WorkRow({ row }: { row: WorkRowView }) {
   return (
     <div className={`work ${row.status}`}>
       <FoldLine open={open} onToggle={() => setOpen(!open)}>
-        <StatusIcon status={row.status} idle="tools" />
+        <EntryIcon status={row.status} idle="tools" />
         <span className="work-summary">{row.summary}</span>
         {time ? <span className="work-time">{time}</span> : null}
       </FoldLine>
@@ -57,7 +58,7 @@ function EntryView({ entry }: { entry: WorkEntryView }) {
     case "search":
       return (
         <div className="entry" title={entry.query}>
-          <StatusIcon status={entry.status} idle={entry.web ? "globe" : "search"} />
+          <EntryIcon status={entry.status} idle={entry.web ? "globe" : "search"} />
           <span className="entry-verb">{entry.web ? "Web" : "Search"}</span>
           <span className="entry-main mono">{entry.query}</span>
         </div>
@@ -65,7 +66,7 @@ function EntryView({ entry }: { entry: WorkEntryView }) {
     case "tool":
       return (
         <div className="entry" title={entry.detail ?? entry.title}>
-          <StatusIcon status={entry.status} idle="symbol-method" />
+          <EntryIcon status={entry.status} idle="symbol-method" />
           <span className="entry-main">{entry.title}</span>
           {entry.detail ? <span className="entry-dim mono">{entry.detail}</span> : null}
         </div>
@@ -79,7 +80,7 @@ function EntryView({ entry }: { entry: WorkEntryView }) {
 function EditEntry({ entry }: { entry: Entry<"edit"> }) {
   return (
     <button type="button" className="entry clickable" title={`Open the diff of ${entry.path}`} onClick={() => send({ type: "openEditDiff", itemId: entry.id })}>
-      <StatusIcon status={entry.status} idle="edit" />
+      <EntryIcon status={entry.status} idle="edit" />
       <span className="entry-main">{basename(entry.path)}</span>
       <span className="entry-dim">{dirname(entry.path)}</span>
       {entry.additions > 0 ? <span className="added">+{entry.additions}</span> : null}
@@ -94,7 +95,7 @@ function ReadEntry({ entry }: { entry: Entry<"read"> }) {
   const openable = first?.startsWith("/") === true;
   return (
     <button type="button" className={`entry${openable ? " clickable" : ""}`} disabled={!openable} title={entry.paths.join("\n")} onClick={() => first && send({ type: "openFile", path: first })}>
-      <StatusIcon status={entry.status} idle="eye" />
+      <EntryIcon status={entry.status} idle="file" />
       <span className="entry-verb">Read</span>
       <span className="entry-main">{entry.paths.map(basename).join(", ")}</span>
       <span className="entry-dim">{first ? dirname(first) : ""}</span>
@@ -108,7 +109,7 @@ function ThoughtEntry({ entry }: { entry: Entry<"thought"> }) {
   return (
     <div className="thought">
       <button type="button" className="entry clickable" aria-expanded={open} disabled={!entry.text} onClick={() => setOpen(!open)}>
-        <StatusIcon status={entry.status === "failed" ? "done" : entry.status} idle="lightbulb" />
+        <EntryIcon status={entry.status === "failed" ? "done" : entry.status} idle="lightbulb" />
         <span className="entry-verb">{label}</span>
       </button>
       {open && entry.text ? <div className="reasoning-text">{entry.text}</div> : null}
@@ -124,20 +125,35 @@ function CommandEntry({ entry }: { entry: Entry<"command"> }) {
   return (
     <div className="command">
       <button type="button" className="entry clickable" aria-expanded={open} title={entry.command} onClick={() => setOpen(!open)}>
-        <StatusIcon status={entry.status} idle="terminal" />
+        <EntryIcon status={entry.status} idle="terminal" />
         <span className="entry-main mono">{entry.title ?? entry.command.split("\n", 1)[0]}</span>
         {failedCode !== null ? <span className="exit">exit {failedCode}</span> : null}
-        {time ? <span className="entry-dim">{time}</span> : null}
+        {time ? <span className="work-time">{time}</span> : null}
       </button>
       {open ? <CommandBody entry={entry} /> : null}
     </div>
   );
 }
 
+/**
+ * True while `ref`'s box has more content below the fold, so the output can fade at its bottom edge
+ * (and stop fading once scrolled to the end). Rechecked when `content` changes and on scroll.
+ */
+function useMoreBelow(ref: RefObject<HTMLElement | null>, content: unknown): readonly [boolean, () => void] {
+  const [more, setMore] = useState(false);
+  const check = useCallback(() => {
+    const el = ref.current;
+    setMore(el !== null && el.scrollHeight - el.scrollTop - el.clientHeight > 1);
+  }, [ref]);
+  useLayoutEffect(() => check(), [check, content]);
+  return [more, check] as const;
+}
+
 /** An open command: the full command line, its output, and actions. Mounted only while open. */
 function CommandBody({ entry }: { entry: Entry<"command"> }) {
   const running = entry.status === "running";
   const fetched = useCommandOutput(entry.id);
+  const pre = useRef<HTMLPreElement>(null);
   useEffect(() => {
     if (!running) return;
     send({ type: "watchCommandOutput", itemId: entry.id, watch: true });
@@ -145,16 +161,20 @@ function CommandBody({ entry }: { entry: Entry<"command"> }) {
   }, [running, entry.id]);
   const output = fetched?.text ?? entry.outputTail;
   const canFetch = !running && fetched === undefined && (entry.outputOmitted === true || entry.outputTail !== null);
+  const [moreBelow, onScroll] = useMoreBelow(pre, output);
   return (
     <div className="command-body">
       {entry.title ? <pre className="command-line">{entry.command}</pre> : null}
       {output ? (
-        <pre className="output">
-          {fetched?.truncated ? "[earlier output cut]\n" : null}
+        <pre ref={pre} className={`output${moreBelow ? " more-below" : ""}`} onScroll={onScroll}>
+          {fetched?.truncated ? <span className="output-cut">Earlier output hidden{"\n"}</span> : null}
           {output}
         </pre>
       ) : running ? (
-        <div className="entry-dim output-empty">Waiting for output</div>
+        <div className="output-empty">
+          <StatusIcon status="running" />
+          <span>Waiting for output...</span>
+        </div>
       ) : null}
       <div className="command-actions">
         {canFetch ? (

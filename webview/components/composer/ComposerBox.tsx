@@ -1,23 +1,22 @@
 // The writing surface both composers share: context chips and image thumbnails, the auto-growing
 // textarea with @ (thread) and $ (skill) pickers, paste/drop/clip images, the active editor attach, and a
 // footer with the caller's controls and actions.
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { ComposerContext } from "../../../src/panel/protocol.ts";
 import { send } from "../../bridge.ts";
 import { useStore } from "../../store.ts";
-import { findTrigger, IMAGE_TYPES, keyAction, matchItems, replaceTrigger, type SendMode } from "./logic.ts";
+import { CHIP_ICON } from "../icons.tsx";
+import { findTrigger, IMAGE_TYPES, keyAction, listMove, matchItems, replaceTrigger, type SendMode } from "./logic.ts";
 import type { Draft, LocalImage } from "./useDraft.ts";
 
 const MAX_HEIGHT = 240;
 
 interface Suggestion {
   readonly key: string;
-  readonly icon: string;
   readonly label: string;
   readonly pick: () => void;
 }
 
-const CONTEXT_ICON: Record<ComposerContext["kind"], string> = { thread: "comment-discussion", skill: "symbol-event", mention: "file", file: "selection" };
 const contextLabel = (c: ComposerContext) => (c.kind === "thread" ? c.title || "Thread" : c.kind === "skill" ? c.name : c.label);
 
 export function ComposerBox(props: {
@@ -25,7 +24,7 @@ export function ComposerBox(props: {
   placeholder: string;
   running: boolean;
   onSubmit: (mode: SendMode) => void;
-  /** Left of the footer: modes, model, workspace. */
+  /** Left of the footer: model, modes, workspace. */
   controls: ReactNode;
   /** Right of the footer: send, stop. */
   actions: ReactNode;
@@ -42,6 +41,8 @@ export function ComposerBox(props: {
   const [highlight, setHighlight] = useState(0);
   const [dismissedAt, setDismissedAt] = useState<number | null>(null);
   const [dragging, setDragging] = useState(false);
+  const listId = useId();
+  const optionId = (i: number) => `${listId}-${i}`;
 
   // Grow with the text up to MAX_HEIGHT, then scroll; restore the caret after a picker edit.
   useLayoutEffect(() => {
@@ -57,6 +58,7 @@ export function ComposerBox(props: {
 
   const found = findTrigger(draft.text, caret);
   const trigger = found !== null && found.start !== dismissedAt ? found : null;
+  const noun = trigger?.sigil === "@" ? "Threads" : "Skills";
 
   const applyTrigger = (replacement: string) => {
     if (!trigger) return;
@@ -75,7 +77,6 @@ export function ComposerBox(props: {
           (t) => t.title,
         ).map((t) => ({
           key: t.id,
-          icon: "comment-discussion",
           label: t.title,
           pick: () => {
             applyTrigger("");
@@ -84,7 +85,6 @@ export function ComposerBox(props: {
         }))
       : matchItems(skills, trigger.query, (s) => s).map((s) => ({
           key: s,
-          icon: "symbol-event",
           label: s,
           pick: () => {
             applyTrigger(`$${s} `);
@@ -92,12 +92,20 @@ export function ComposerBox(props: {
           },
         }));
   const active = Math.min(highlight, Math.max(0, suggestions.length - 1));
+  const listOpen = trigger !== null && suggestions.length > 0;
+
+  // Keep the keyboard's row in view as it moves.
+  useLayoutEffect(() => {
+    if (listOpen) document.getElementById(`${listId}-${active}`)?.scrollIntoView({ block: "nearest" });
+  }, [listOpen, active, listId]);
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (trigger && suggestions.length > 0) {
-      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    if (listOpen) {
+      // Home/End keep their caret meaning on a line; the list takes them only while it's open.
+      const next = listMove(e.key, active, suggestions.length);
+      if (next !== null) {
         e.preventDefault();
-        setHighlight((active + (e.key === "ArrowDown" ? 1 : suggestions.length - 1)) % suggestions.length);
+        setHighlight(next);
         return;
       }
       if ((e.key === "Enter" && !e.shiftKey) || e.key === "Tab") {
@@ -124,6 +132,8 @@ export function ComposerBox(props: {
     return images.length > 0;
   };
 
+  const failed = draft.images.filter((i) => i.status === "failed");
+
   return (
     <div
       className={`composer-box${dragging ? " dragging" : ""}`}
@@ -138,25 +148,38 @@ export function ComposerBox(props: {
         if (takeImages(e.dataTransfer.files)) e.preventDefault();
       }}
     >
-      {trigger && suggestions.length > 0 ? (
-        <div className="composer-suggest" role="listbox" aria-label={trigger.sigil === "@" ? "Threads" : "Skills"}>
-          {suggestions.map((s, i) => (
-            <button
-              key={s.key}
-              type="button"
-              role="option"
-              aria-selected={i === active}
-              className={i === active ? "active" : undefined}
-              onMouseDown={(e) => {
-                e.preventDefault();
-                s.pick();
-              }}
-              onMouseEnter={() => setHighlight(i)}
-            >
-              <i className={`codicon codicon-${s.icon}`} aria-hidden />
-              <span>{s.label}</span>
-            </button>
-          ))}
+      {trigger ? (
+        <div className="composer-suggest">
+          <div className="composer-suggest-head" aria-hidden>
+            {noun}
+          </div>
+          {listOpen ? (
+            <div id={listId} role="listbox" aria-label={noun}>
+              {suggestions.map((s, i) => (
+                <button
+                  key={s.key}
+                  id={optionId(i)}
+                  type="button"
+                  role="option"
+                  tabIndex={-1}
+                  aria-selected={i === active}
+                  className={i === active ? "active" : undefined}
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    s.pick();
+                  }}
+                  onMouseEnter={() => setHighlight(i)}
+                >
+                  <i className={`codicon codicon-${CHIP_ICON[trigger.sigil === "@" ? "thread" : "skill"]}`} aria-hidden />
+                  <span>{s.label}</span>
+                </button>
+              ))}
+            </div>
+          ) : (
+            <p className="composer-suggest-empty" role="status">
+              No {noun.toLowerCase()} match
+            </p>
+          )}
         </div>
       ) : null}
       {draft.contexts.length > 0 || draft.images.length > 0 ? (
@@ -166,21 +189,30 @@ export function ComposerBox(props: {
           ))}
           {draft.contexts.map((c) => (
             <span key={`${c.kind}:${contextLabel(c)}`} className="composer-chip" title={c.kind === "mention" ? c.path : contextLabel(c)}>
-              <i className={`codicon codicon-${CONTEXT_ICON[c.kind]}`} aria-hidden />
+              <i className={`codicon codicon-${CHIP_ICON[c.kind]}`} aria-hidden />
               <span>{contextLabel(c)}</span>
               <button type="button" aria-label={`Remove ${contextLabel(c)}`} onClick={() => draft.removeContext(c)}>
-                <i className="codicon codicon-close" />
+                <i className="codicon codicon-close" aria-hidden />
               </button>
             </span>
           ))}
         </div>
       ) : null}
+      {failed.map((image) => (
+        <p key={image.localId} className="composer-upload-error" title={image.error ?? undefined}>
+          <i className="codicon codicon-error" aria-hidden />
+          <span>{image.name} didn't upload. Remove it or try again.</span>
+        </p>
+      ))}
       <textarea
         ref={textarea}
         rows={1}
         value={draft.text}
         placeholder={props.placeholder}
         aria-label="Message"
+        aria-autocomplete={trigger ? "list" : undefined}
+        aria-controls={listOpen ? listId : undefined}
+        aria-activedescendant={listOpen ? optionId(active) : undefined}
         onChange={(e) => {
           draft.setText(e.target.value);
           setCaret(e.target.selectionStart);
@@ -194,10 +226,10 @@ export function ComposerBox(props: {
       />
       <div className="composer-foot">
         <button type="button" className="icon" title="Attach images" aria-label="Attach images" onClick={() => fileInput.current?.click()}>
-          <i className="codicon codicon-attach" />
+          <i className="codicon codicon-file-media" aria-hidden />
         </button>
         <button type="button" className="icon" title="Attach the active file or selection" aria-label="Attach the active file or selection" onClick={() => send({ type: "attachEditor" })}>
-          <i className="codicon codicon-go-to-file" />
+          <i className="codicon codicon-file-code" aria-hidden />
         </button>
         <input
           ref={fileInput}
@@ -219,7 +251,7 @@ export function ComposerBox(props: {
           <i className="codicon codicon-error" aria-hidden />
           <span>{draft.error}</span>
           <button type="button" className="icon" aria-label="Dismiss" onClick={draft.dismissError}>
-            <i className="codicon codicon-close" />
+            <i className="codicon codicon-close" aria-hidden />
           </button>
         </div>
       ) : null}
@@ -227,18 +259,20 @@ export function ComposerBox(props: {
   );
 }
 
+/** An attached image: dimmed with a progress bar while uploading, marked when the upload failed. */
 function Thumbnail({ image, onRemove }: { image: LocalImage; onRemove: () => void }) {
+  const percent = Math.round(image.progress * 100);
   return (
     <span className={`composer-thumb ${image.status}`} title={image.error ?? image.name}>
       <img src={image.previewUrl} alt={image.name} />
       {image.status === "uploading" ? (
-        <span className="progress" aria-label={`Uploading ${Math.round(image.progress * 100)}%`}>
-          <span style={{ width: `${Math.round(image.progress * 100)}%` }} />
+        <span className="progress" role="progressbar" aria-label={`Uploading ${image.name}`} aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}>
+          <span style={{ width: `${percent}%` }} />
         </span>
       ) : null}
-      {image.status === "failed" ? <i className="codicon codicon-error failed-mark" aria-label="Upload failed" /> : null}
+      {image.status === "failed" ? <i className="codicon codicon-error failed-mark" role="img" aria-label="Upload failed" /> : null}
       <button type="button" aria-label={`Remove ${image.name}`} onClick={onRemove}>
-        <i className="codicon codicon-close" />
+        <i className="codicon codicon-close" aria-hidden />
       </button>
     </span>
   );

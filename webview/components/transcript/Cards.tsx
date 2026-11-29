@@ -1,5 +1,7 @@
 // Cards for things that need the user: approvals, questions, secret requests, and plans. They send the
 // existing intents (respondApproval, answerQuestion, answerSecret); keys 1 to 9 pick an option.
+// Pending cards are alerts (announced once); resolved ones go quiet: muted title, clamped detail, a
+// tinted status icon.
 import { useState, type KeyboardEvent } from "react";
 import type { ApprovalOptionView, QuestionView, TranscriptRow } from "../../../src/panel/protocol.ts";
 import { send } from "../../bridge.ts";
@@ -14,17 +16,34 @@ function digitIndex(e: KeyboardEvent): number | null {
   return Number(e.key) - 1;
 }
 
-const APPROVAL_STATUS: Record<Exclude<Row<"approval">["status"], "pending">, { icon: string; text: string }> = {
-  approved: { icon: "check", text: "Allowed" },
-  denied: { icon: "circle-slash", text: "Denied" },
-  expired: { icon: "clock", text: "Expired" },
+/** A resolved card's status line: icon (with its tint class) and word. One expired look everywhere. */
+type Resolution = { readonly icon: string; readonly text: string };
+const EXPIRED: Resolution = { icon: "history", text: "Expired" };
+
+function ResolvedStatus({ status }: { status: Resolution }) {
+  return (
+    <div className="card-status">
+      <i className={`codicon codicon-${status.icon}`} aria-hidden /> {status.text}
+    </div>
+  );
+}
+
+const APPROVAL_STATUS: Record<Exclude<Row<"approval">["status"], "pending">, Resolution> = {
+  approved: { icon: "check status-done", text: "Allowed" },
+  denied: { icon: "circle-slash status-failed", text: "Denied" },
+  expired: EXPIRED,
 };
 
+const DEFAULT_APPROVAL_OPTIONS: readonly ApprovalOptionView[] = [
+  { decision: "accept", label: "Allow" },
+  { decision: "decline", label: "Deny" },
+];
+
+/** Approve options first (the first one is the primary button), Deny last. Digit keys follow this order. */
+const approvalOrder = (options: readonly ApprovalOptionView[]) => [...options.filter((o) => o.decision !== "decline"), ...options.filter((o) => o.decision === "decline")];
+
 export function ApprovalCard({ row }: { row: Row<"approval"> }) {
-  const options: readonly ApprovalOptionView[] = row.options ?? [
-    { decision: "accept", label: "Allow" },
-    { decision: "decline", label: "Deny" },
-  ];
+  const options = approvalOrder(row.options ?? DEFAULT_APPROVAL_OPTIONS);
   const [sent, setSent] = useState(false);
   const pending = row.status === "pending" && !sent;
   const respond = (option: ApprovalOptionView) => {
@@ -33,8 +52,8 @@ export function ApprovalCard({ row }: { row: Row<"approval"> }) {
   };
   return (
     <div
-      className={`card approval${pending ? " pending" : ""}`}
-      role="group"
+      className={`card approval${pending ? " pending" : row.status === "pending" ? "" : " resolved"}`}
+      role={pending ? "alert" : "group"}
       aria-label={row.title}
       tabIndex={pending ? 0 : -1}
       onKeyDown={(e) => {
@@ -51,7 +70,7 @@ export function ApprovalCard({ row }: { row: Row<"approval"> }) {
       {pending ? (
         <div className="card-actions">
           {options.map((option, i) => (
-            <button key={option.decision} type="button" className={option.decision === "decline" ? "secondary" : "primary"} title={`Press ${i + 1}`} onClick={() => respond(option)}>
+            <button key={option.decision} type="button" className={i === 0 ? "primary" : "secondary"} title={`Press ${i + 1}`} onClick={() => respond(option)}>
               {option.label}
             </button>
           ))}
@@ -59,32 +78,52 @@ export function ApprovalCard({ row }: { row: Row<"approval"> }) {
       ) : row.status === "pending" ? (
         <div className="card-status">Sending...</div>
       ) : (
-        <div className="card-status">
-          <i className={`codicon codicon-${APPROVAL_STATUS[row.status].icon}`} aria-hidden /> {APPROVAL_STATUS[row.status].text}
-        </div>
+        <ResolvedStatus status={APPROVAL_STATUS[row.status]} />
       )}
     </div>
   );
 }
 
-/** One question: option buttons (one or several), plus a typed answer when the agent allows it. */
-function QuestionBlock({ question, value, onChange, onPick }: { question: QuestionView; value: readonly string[]; onChange: (next: readonly string[]) => void; onPick: (label: string) => void }) {
+/** Option marks: radio-like for single select, checkbox-like for multi (no codicon checkbox; debug-stop is the empty square). */
+const OPTION_ICON = { single: ["circle-large-outline", "pass-filled"], multi: ["debug-stop", "check"] } as const;
+
+/**
+ * One question: options as radios (single select) or checkboxes (multi), plus a typed answer when the
+ * agent allows it. `keyed`: this is the question digit keys pick for, so its options show their key.
+ */
+function QuestionBlock({ question, value, keyed, onChange, onPick }: { question: QuestionView; value: readonly string[]; keyed: boolean; onChange: (next: readonly string[]) => void; onPick: (label: string) => void }) {
   const [custom, setCustom] = useState("");
   const chosen = new Set(value);
+  const [unpickedIcon, pickedIcon] = OPTION_ICON[question.multiSelect ? "multi" : "single"];
   return (
     <div className="question">
       <div className="question-header">{question.header}</div>
-      <div className="question-text">{question.question}</div>
-      <div className="question-options">
+      <div className="question-text">
+        {question.question}
+        {question.multiSelect ? <span className="question-note"> Pick any</span> : null}
+      </div>
+      <div className="question-options" role={question.multiSelect ? "group" : "radiogroup"} aria-label={question.header}>
         {question.options.map((option, i) => {
           const picked = chosen.has(option.label);
           return (
-            <button key={option.label} type="button" className={`option${picked ? " picked" : ""}`} aria-pressed={picked} onClick={() => onPick(option.label)}>
-              <span className="option-key">{i + 1}</span>
+            <button
+              key={option.label}
+              type="button"
+              className={`option${picked ? " picked" : ""}`}
+              role={question.multiSelect ? "checkbox" : "radio"}
+              aria-checked={picked}
+              onClick={() => onPick(option.label)}
+            >
+              <i className={`codicon codicon-${picked ? pickedIcon : unpickedIcon} option-mark`} aria-hidden />
               <span className="option-body">
                 <span className="option-label">{option.label}</span>
                 {option.description ? <span className="option-description">{option.description}</span> : null}
               </span>
+              {keyed && i < 9 ? (
+                <span className="option-key" aria-hidden>
+                  {i + 1}
+                </span>
+              ) : null}
             </button>
           );
         })}
@@ -92,7 +131,7 @@ function QuestionBlock({ question, value, onChange, onPick }: { question: Questi
       {question.allowCustom ? (
         <input
           className="field"
-          placeholder="Or type an answer"
+          placeholder="Or type your own answer"
           aria-label={`Your answer to: ${question.header}`}
           value={custom}
           onChange={(e) => {
@@ -104,6 +143,9 @@ function QuestionBlock({ question, value, onChange, onPick }: { question: Questi
     </div>
   );
 }
+
+/** Why a card's primary button is disabled, shown beside it (the button also carries it as its title). */
+const CardHint = ({ hint }: { hint: string | null }) => (hint ? <span className="card-hint">{hint}</span> : null);
 
 export function QuestionCard({ row }: { row: Row<"question"> }) {
   const [picks, setPicks] = useState<Readonly<Record<string, readonly string[]>>>({});
@@ -122,33 +164,31 @@ export function QuestionCard({ row }: { row: Row<"question"> }) {
     send({ type: "answerQuestion", requestId: row.requestId, answers: Object.fromEntries(row.questions.map((q) => [q.id, q.multiSelect ? [...(picks[q.id] ?? [])] : (picks[q.id]?.[0] ?? "")])) });
   };
   if (!pending) {
+    const answered = row.status === "answered" || sent;
     return (
-      <div className="card question-card done">
+      <div className="card question-card resolved">
         {row.questions.map((q) => (
           <div key={q.id} className="question">
             <div className="question-header">{q.header}</div>
             <div className="question-text">{q.question}</div>
-            <div className="question-answer">
-              {row.status === "answered" || sent ? (
-                <>
-                  <i className="codicon codicon-check" aria-hidden /> {row.answers?.[q.id] ?? row.answers?.[q.question] ?? (sent ? (picks[q.id] ?? []).join(", ") : "Answered")}
-                </>
-              ) : (
-                <>
-                  <i className="codicon codicon-clock" aria-hidden /> No longer waiting for an answer
-                </>
-              )}
-            </div>
+            {answered ? (
+              <div className="question-answer">
+                <i className="codicon codicon-check status-done" aria-hidden /> {row.answers?.[q.id] ?? row.answers?.[q.question] ?? (sent ? (picks[q.id] ?? []).join(", ") : "Answered")}
+              </div>
+            ) : null}
           </div>
         ))}
+        {answered ? null : <ResolvedStatus status={EXPIRED} />}
       </div>
     );
   }
   const first = row.questions.find((q) => (picks[q.id]?.length ?? 0) === 0) ?? row.questions[0];
+  const keys = Math.min(first?.options.length ?? 0, 9);
+  const hint = complete ? null : keys > 0 ? `Pick an option or press 1 to ${keys}` : "Answer every question";
   return (
     <div
       className="card question-card pending"
-      role="group"
+      role="alert"
       aria-label="Questions from the agent"
       tabIndex={0}
       onKeyDown={(e) => {
@@ -159,12 +199,13 @@ export function QuestionCard({ row }: { row: Row<"question"> }) {
       }}
     >
       {row.questions.map((q) => (
-        <QuestionBlock key={q.id} question={q} value={picks[q.id] ?? []} onChange={(next) => setPicks({ ...picks, [q.id]: next })} onPick={(label) => pick(q, label)} />
+        <QuestionBlock key={q.id} question={q} value={picks[q.id] ?? []} keyed={q.id === first?.id} onChange={(next) => setPicks({ ...picks, [q.id]: next })} onPick={(label) => pick(q, label)} />
       ))}
       <div className="card-actions">
-        <button type="button" className="primary" disabled={!complete} onClick={submit}>
+        <button type="button" className="primary" disabled={!complete} title={hint ?? undefined} onClick={submit}>
           Answer
         </button>
+        <CardHint hint={hint} />
       </div>
     </div>
   );
@@ -178,6 +219,12 @@ function hostOf(link: string): string {
   }
 }
 
+const SECRET_STATUS: Record<"saved" | "declined" | "closed", Resolution> = {
+  saved: { icon: "check status-done", text: "Saved" },
+  declined: { icon: "circle-slash", text: "Declined" },
+  closed: { icon: "circle-outline", text: "Closed" },
+};
+
 /** A secret request: masked fields sent straight to T3. Values live only in this card until sent. */
 export function SecretCard({ row }: { row: Row<"secret"> }) {
   const [values, setValues] = useState<Readonly<Record<string, string>>>({});
@@ -189,9 +236,10 @@ export function SecretCard({ row }: { row: Row<"secret"> }) {
     send({ type: "answerSecret", requestId: row.requestId, values: decline ? {} : values });
     setValues({});
   };
-  const status = sent === "saved" || row.status === "answered" ? "Saved" : sent === "declined" ? "Declined" : "Closed";
+  const status = SECRET_STATUS[sent === "saved" || row.status === "answered" ? "saved" : sent === "declined" ? "declined" : "closed"];
+  const hint = complete ? null : row.fields.length === 1 ? "Fill in the field" : row.fields.length === 2 ? "Fill in both fields" : "Fill in every field";
   return (
-    <div className={`card secret${pending ? " pending" : ""}`}>
+    <div className={`card secret${pending ? " pending" : " resolved"}`} role={pending ? "alert" : undefined} aria-label={pending ? row.title : undefined}>
       <div className="card-title">
         <i className="codicon codicon-key" aria-hidden />
         <span>{row.title}</span>
@@ -216,6 +264,7 @@ export function SecretCard({ row }: { row: Row<"secret"> }) {
               <input
                 className="field"
                 type={field.secret ? "password" : "text"}
+                placeholder="Paste value"
                 autoComplete="off"
                 spellCheck={false}
                 aria-label={field.label}
@@ -224,19 +273,19 @@ export function SecretCard({ row }: { row: Row<"secret"> }) {
               />
             </label>
           ))}
+          <div className="card-note">Sent straight to T3. Not stored in this thread.</div>
           <div className="card-actions">
-            <button type="submit" className="primary" disabled={!complete}>
+            <button type="submit" className="primary" disabled={!complete} title={hint ?? undefined}>
               Save
             </button>
             <button type="button" className="secondary" onClick={() => answer(true)}>
               Decline
             </button>
+            <CardHint hint={hint} />
           </div>
         </form>
       ) : (
-        <div className="card-status">
-          <i className={`codicon codicon-${status === "Saved" ? "check" : "circle-slash"}`} aria-hidden /> {status}
-        </div>
+        <ResolvedStatus status={status} />
       )}
     </div>
   );
@@ -251,7 +300,13 @@ export function PlanCard({ row }: { row: Row<"plan"> }) {
       <div className="card-title">
         <i className={`codicon codicon-${row.steps ? "checklist" : "notebook"}`} aria-hidden />
         <span>{row.title}</span>
-        {row.accepted ? <span className="card-badge">Accepted</span> : null}
+        {row.accepted ? (
+          <span className="card-badge accepted">Accepted</span>
+        ) : row.streaming ? (
+          <span className="card-badge">
+            <i className="codicon codicon-loading codicon-modifier-spin status-running" aria-hidden /> Writing
+          </span>
+        ) : null}
       </div>
       {row.steps ? (
         <ul className="plan-steps">

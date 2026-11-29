@@ -31,10 +31,11 @@ export function AgentsButton({ header }: { header: ThreadHeaderView }) {
   const members = family?.threadId === header.id ? family.members : null;
   const agents = members ? members.filter((m) => !m.current && m.role !== "orchestrator" && m.role !== "fork").length : 0;
   const running = members?.filter((m) => m.status === "running" || m.status === "queued" || m.status === "waiting").length ?? 0;
+  const label = agents > 0 ? `${agents} agents${running > 0 ? `, ${running} running` : ""}` : "Agents and hand-offs";
   return (
     <>
-      <button type="button" className={`icon agents-button${running > 0 ? " live" : ""}`} aria-label="Agents" title={agents > 0 ? `${agents} agents${running > 0 ? `, ${running} running` : ""}` : "Agents and hand-offs"} onClick={() => setOpen(true)}>
-        <i className="codicon codicon-organization" />
+      <button type="button" className={`icon agents-button${running > 0 ? " live" : ""}`} aria-label={label} title={label} onClick={() => setOpen(true)}>
+        <i className="codicon codicon-hubot" aria-hidden />
         {agents > 0 ? <span className="agents-count">{agents}</span> : null}
       </button>
       {open ? <FamilyOverlay header={header} members={members} onClose={close} onRefresh={refresh} /> : null}

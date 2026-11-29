@@ -1,5 +1,6 @@
 // The thread's pull request: number, state and checks, each an icon plus a word (never color alone).
-// On a thread-list row it's a plain label inside the row's button. In the thread header it opens a menu:
+// On a thread-list row it's a compact label inside the row's button (checks as an icon, words for screen
+// readers). In the thread header it opens a menu (the words drop when the header is narrow):
 // open in browser, watch or stop watching checks, sync, link a PR (or just "link" when none is linked).
 import { useCallback, useState } from "react";
 import type { PullRequestView } from "../../../src/panel/protocol.ts";
@@ -35,18 +36,19 @@ export function PullRequestChip({ pullRequest: pr, threadId }: { pullRequest: Pu
   return (
     <div className="pr">
       {pr ? (
-        <button type="button" className={`pr-chip ${pr.state} checks-${pr.checks}`} title={describePullRequest(pr)} aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu(!menu)}>
+        <button type="button" className={`pr-chip ${pr.state} checks-${pr.checks}`} title={describePullRequest(pr)} aria-label={describePullRequest(pr)} aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu(!menu)}>
           <i className={`codicon codicon-${STATE[pr.state].icon}`} aria-hidden />
           <span>
-            #{pr.number} {STATE[pr.state].word}
+            #{pr.number}
+            <span className="pr-word"> {STATE[pr.state].word}</span>
           </span>
           {pr.checks !== "none" ? (
             <span className="checks">
               <i className={`codicon codicon-${CHECKS[pr.checks].icon}`} aria-hidden />
-              {CHECKS[pr.checks].word}
+              <span className="pr-word">{CHECKS[pr.checks].word}</span>
             </span>
           ) : null}
-          {pr.watching ? <i className="codicon codicon-eye" aria-label="Watching checks" /> : null}
+          {pr.watching ? <i className="codicon codicon-eye" aria-hidden /> : null}
         </button>
       ) : (
         <button type="button" className="icon" aria-label="Link a pull request" title="Link a pull request" aria-haspopup="dialog" aria-expanded={menu} onClick={() => setMenu(!menu)}>
@@ -58,18 +60,25 @@ export function PullRequestChip({ pullRequest: pr, threadId }: { pullRequest: Pu
   );
 }
 
-/** Compact, for a row: state icon and number; checks only while the PR is open. */
+/**
+ * Compact, for a row: state icon and number; checks (icon only) while the PR is open. The words are for
+ * screen readers; the row's meta already says "running" or "failed" for the thread itself.
+ */
 function RowChip({ pr }: { pr: PullRequestView }) {
   const live = pr.state === "open" || pr.state === "draft";
   return (
     <span className={`pr-chip ${pr.state} checks-${pr.checks}`} title={describePullRequest(pr)}>
       <i className={`codicon codicon-${STATE[pr.state].icon}`} aria-hidden />
-      <span>#{pr.number}</span>
-      <span className="sr-only">{STATE[pr.state].word}</span>
+      <span className="pr-number" aria-hidden>
+        #{pr.number}
+      </span>
+      <span className="sr-only">
+        PR #{pr.number} {STATE[pr.state].word}
+        {live && pr.checks !== "none" ? `, checks ${CHECKS[pr.checks].word}` : ""}
+      </span>
       {live && pr.checks !== "none" ? (
         <span className="checks">
           <i className={`codicon codicon-${CHECKS[pr.checks].icon}`} aria-hidden />
-          {pr.checks === "passing" ? <span className="sr-only">passing</span> : CHECKS[pr.checks].word}
         </span>
       ) : null}
     </span>

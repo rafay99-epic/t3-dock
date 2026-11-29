@@ -1,6 +1,6 @@
 /* Editor features: the PR chip (thread rows and header) and its menu. State and checks always pair an
    icon with a word or a distinct icon shape; color only reinforces. */
-.pr-chip { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; color: var(--muted); white-space: nowrap; flex: none; }
+.pr-chip { display: inline-flex; align-items: center; gap: 3px; font-size: var(--fs-meta); color: var(--muted); white-space: nowrap; flex: none; }
 .pr-chip .checks { display: inline-flex; align-items: center; gap: 2px; margin-left: 2px; }
 .pr-chip.open > .codicon:first-child { color: var(--success); }
 .pr-chip.merged > .codicon:first-child { color: var(--vscode-charts-purple, #b180d7); }
@@ -8,12 +8,15 @@
 .pr-chip.checks-passing .checks { color: var(--success); }
 .pr-chip.checks-failing .checks { color: var(--failed); }
 .pr-chip.checks-running .checks { color: var(--attention); }
-.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-/* Header: the chip is a button that opens the menu. */
+/* Header: the chip is a borderless button that opens the menu; a narrow header (.bar is a size
+   container) keeps only the icons and number. */
 .pr { position: relative; flex: none; }
-button.pr-chip { padding: 2px 6px; border-radius: 4px; border: 1px solid var(--border); }
+button.pr-chip { padding: 2px 4px; border-radius: 4px; }
 button.pr-chip:hover { background: var(--vscode-toolbar-hoverBackground); color: var(--fg); }
+@container (max-width: 360px) {
+  .pr-chip .pr-word { display: none; }
+}
 
 .pr-menu {
   position: absolute;
@@ -34,7 +37,7 @@ button.pr-chip:hover { background: var(--vscode-toolbar-hoverBackground); color:
 .pr-menu > button:hover, .pr-menu > button:focus-visible { background: var(--vscode-menu-selectionBackground, var(--active)); color: var(--vscode-menu-selectionForeground, var(--active-fg)); }
 .pr-link { display: flex; flex-direction: column; gap: 4px; padding: 4px; }
 .pr-menu > button + .pr-link { border-top: 1px solid var(--border); margin-top: 4px; padding-top: 8px; }
-.pr-link label { font-size: 11px; color: var(--muted); }
+.pr-link label { font-size: var(--fs-meta); color: var(--muted); }
 .pr-link > div { display: flex; gap: 4px; }
 .pr-link input {
   flex: 1;
@@ -47,4 +50,3 @@ button.pr-chip:hover { background: var(--vscode-toolbar-hoverBackground); color:
   font: inherit;
 }
 .pr-link input:focus { outline: 1px solid var(--focus); outline-offset: -1px; }
-.pr-link button.primary:disabled { opacity: 0.5; cursor: default; }

@@ -48,6 +48,9 @@ export function handleIntent(intent: PanelIntent, ctx: PanelContext) {
         return;
       case "retry":
         return yield* connection.restart;
+      case "openFolder":
+        yield* Effect.promise(() => Promise.resolve(vscode.commands.executeCommand("vscode.openFolder")));
+        return;
       case "switchProject":
         return yield* SubscriptionRef.set(ctx.chosenProject, intent.projectId);
       case "openThread":

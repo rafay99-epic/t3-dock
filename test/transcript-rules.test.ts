@@ -91,6 +91,14 @@ test("live work is open and says what it's doing; no turn row while the run goes
   assert.deepEqual(ofKind(rows, "turn"), []);
 });
 
+test("a live group counts long or parallel commands instead of repeating them", () => {
+  const live = { status: "running", completedAt: null } as const;
+  const long = buildTranscript(thread({ r1: "running" }, [user("r1"), command("r1", "pnpm turbo run build --filter=web", live)]));
+  assert.equal(ofKind(long, "work")[0]?.summary, "Running a command");
+  const two = buildTranscript(thread({ r1: "running" }, [user("r1"), command("r1", "ls", live), command("r1", "pwd", live)]));
+  assert.equal(ofKind(two, "work")[0]?.summary, "Running 2 commands");
+});
+
 test("a finished turn folds its work and commentary above the final answer", () => {
   const items = [user("r1"), command("r1", "ls"), assistant("r1", "checking"), edit("r1", "/a/x.ts"), assistant("r1", "done")];
   const rows = buildTranscript(thread({ r1: "completed" }, items));

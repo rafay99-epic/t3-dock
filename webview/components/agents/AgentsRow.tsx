@@ -1,15 +1,18 @@
 // The `agents` transcript row: provider subagents and delegated threads as cards. One agent is a card;
 // several in one turn fold under "3 subagents · 2 running", open while any runs. A card with a child
-// thread opens it (drill-down); a running subagent has Stop.
+// thread opens it (drill-down); a running subagent has a Stop button next to the open chevron.
 import { useState } from "react";
 import type { AgentCardView, TranscriptRow } from "../../../src/panel/protocol.ts";
 import { send } from "../../bridge.ts";
 import { useStore } from "../../store.ts";
-import { STATUS_ICON, describeModel, elapsed, isLive, providerOf, useNow } from "./agentFormat.ts";
+import { ProviderIcon, StatusIcon } from "../icons.tsx";
+import { STATUS_LABEL, describeModel, elapsed, isLive, metaText, useNow } from "./agentFormat.ts";
 
 type AgentsRowView = Extract<TranscriptRow, { kind: "agents" }>;
+type Status = AgentCardView["status"];
 
 const REVIEWER = /\b(review|reviewer|council|audit)\b/i;
+const FINDINGS_PREFIX = /^\d+\s+findings?\s*:\s*/i;
 
 /** "3 subagents", "4 reviewers", "2 delegated threads", "3 agents". */
 function noun(cards: readonly AgentCardView[]): string {
@@ -22,22 +25,22 @@ function noun(cards: readonly AgentCardView[]): string {
   return `${n} agents`;
 }
 
-/** "2 running", "1 needs input", "1 failed", "9 findings" or "done". */
-function summary(cards: readonly AgentCardView[]): string {
-  const count = (status: AgentCardView["status"]) => cards.filter((c) => c.status === status).length;
+/** "2 running", "1 needs input", "1 failed", "9 findings" or "done"; `status` tints needs-input and failed words. */
+function summary(cards: readonly AgentCardView[]): { text: string; status?: Status }[] {
+  const count = (status: Status) => cards.filter((c) => c.status === status).length;
   const running = count("running") + count("queued");
-  const parts: string[] = [];
-  if (running > 0) parts.push(`${running} running`);
-  if (count("waiting") > 0) parts.push(`${count("waiting")} needs input`);
-  if (count("failed") > 0) parts.push(`${count("failed")} failed`);
+  const parts: { text: string; status?: Status }[] = [];
+  if (running > 0) parts.push({ text: `${running} running` });
+  if (count("waiting") > 0) parts.push({ text: `${count("waiting")} needs input`, status: "waiting" });
+  if (count("failed") > 0) parts.push({ text: `${count("failed")} failed`, status: "failed" });
   if (running === 0 && count("waiting") === 0) {
     const counted = cards.filter((c) => c.findings !== undefined);
     if (counted.length > 0) {
       const total = counted.reduce((sum, c) => sum + (c.findings ?? 0), 0);
-      parts.push(total === 1 ? "1 finding" : `${total} findings`);
-    } else if (parts.length === 0) parts.push(count("stopped") === cards.length ? "stopped" : "done");
+      parts.push({ text: total === 1 ? "1 finding" : `${total} findings` });
+    } else if (parts.length === 0) parts.push({ text: count("stopped") === cards.length ? "stopped" : "done" });
   }
-  return parts.join(" · ");
+  return parts;
 }
 
 export function AgentsRow({ row }: { row: AgentsRowView }) {
@@ -52,15 +55,22 @@ export function AgentsRow({ row }: { row: AgentsRowView }) {
     <div className="agents-group">
       <button type="button" className="agents-head" aria-expanded={expanded} onClick={() => setOpen(!expanded)}>
         <i className={`codicon codicon-chevron-${expanded ? "down" : "right"}`} aria-hidden />
-        <span className="agent-monos" aria-hidden>
+        <span className="agent-providers" aria-hidden>
           {providers.map((p) => (
-            <span key={p} className="agent-mono">
-              {providerOf(p).mono}
-            </span>
+            <ProviderIcon key={p} provider={p} />
           ))}
         </span>
         <span className="agents-noun">{noun(row.cards)}</span>
-        <span className={`agents-summary${live ? " live" : ""}`}>{summary(row.cards)}</span>
+        <span className="agents-summary">
+          {summary(row.cards).map((part, i) => (
+            <span key={part.text}>
+              {i > 0 ? " · " : null}
+              <span className="agent-status" data-status={part.status}>
+                {part.text}
+              </span>
+            </span>
+          ))}
+        </span>
       </button>
       {expanded ? (
         <div className="agents-cards">
@@ -73,17 +83,24 @@ export function AgentsRow({ row }: { row: AgentsRowView }) {
   );
 }
 
-/** One agent: monogram, title, elapsed, type and model, then the progress line or result. */
+/**
+ * One agent: provider icon, title, elapsed, then "Running · Explore · Sonnet 5.5" and the progress line
+ * or result. A line that starts with the status word ("Stopped by you") replaces the word instead of
+ * repeating it, and a leading "4 findings:" is dropped when the findings badge shows the count.
+ */
 export function AgentCard({ card, now }: { card: AgentCardView; now: number }) {
   const catalog = useStore((s) => s.models);
   const model = describeModel(card.model, catalog);
-  const status = STATUS_ICON[card.status];
   const time = elapsed(card.status, card.startedAt, card.completedAt, now);
-  const type = card.agentType ?? (card.kind === "delegated" ? (model?.provider.label ?? "Delegated") : "Subagent");
+  const type = card.agentType ?? (card.kind === "delegated" ? (model?.providerLabel ?? "Delegated") : "Subagent");
+  const label = STATUS_LABEL[card.status];
+  const lineIsStatus = card.line?.toLowerCase().startsWith(label.toLowerCase()) ?? false;
+  const meta = metaText(card.title, type, model?.name);
+  const line = lineIsStatus ? null : card.findings !== undefined ? card.line?.replace(FINDINGS_PREFIX, "") : card.line;
   const body = (
     <>
-      <span className="agent-mono" title={model?.provider.label}>
-        {model?.provider.mono ?? "AI"}
+      <span className="agent-provider" title={model?.providerLabel}>
+        <ProviderIcon provider={model?.driver ?? ""} />
       </span>
       <span className="agent-main">
         <span className="agent-top">
@@ -91,11 +108,16 @@ export function AgentCard({ card, now }: { card: AgentCardView; now: number }) {
           {time ? <span className="agent-time">{time}</span> : null}
         </span>
         <span className="agent-meta">
-          <i className={`codicon codicon-${status.icon}`} aria-label={status.label} title={status.label} />
-          <span>{[type, model?.name].filter(Boolean).join(" · ")}</span>
+          <StatusIcon status={card.status} />
+          <span>
+            <span className="agent-status" data-status={card.status}>
+              {lineIsStatus ? card.line : label}
+            </span>
+            {meta ? ` · ${meta}` : null}
+          </span>
           {card.findings !== undefined ? <span className="agent-findings">{card.findings === 1 ? "1 finding" : `${card.findings} findings`}</span> : null}
         </span>
-        {card.line ? <span className="agent-line">{card.line}</span> : null}
+        {line ? <span className="agent-line">{line}</span> : null}
       </span>
     </>
   );
@@ -104,16 +126,16 @@ export function AgentCard({ card, now }: { card: AgentCardView; now: number }) {
       {card.childThreadId ? (
         <button type="button" className="agent-open" title={`Open ${card.title}`} onClick={() => card.childThreadId && send({ type: "openThread", threadId: card.childThreadId })}>
           {body}
-          <i className="codicon codicon-chevron-right agent-go" aria-hidden />
         </button>
       ) : (
         <div className="agent-open">{body}</div>
       )}
       {card.canStop ? (
-        <button type="button" className="icon agent-stop" aria-label={`Stop ${card.title}`} title="Stop this subagent" onClick={() => send({ type: "stopSubagent", subagentId: card.id })}>
-          <i className="codicon codicon-debug-stop" />
+        <button type="button" className="secondary agent-stop" aria-label={`Stop ${card.title}`} title="Stop this subagent" onClick={() => send({ type: "stopSubagent", subagentId: card.id })}>
+          Stop
         </button>
       ) : null}
+      {card.childThreadId ? <i className="codicon codicon-chevron-right agent-go" aria-hidden /> : null}
     </div>
   );
 }

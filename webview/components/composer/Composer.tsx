@@ -1,16 +1,17 @@
 // The composer under an open thread. Idle: Enter sends. While a run is active: Enter steers it,
 // Cmd/Ctrl+Enter queues a follow-up, and Stop ends the run. Queued messages show above as dashed bubbles
-// you can edit or cancel. Permission mode and plan mode apply to the thread right away.
+// you can edit or cancel. The model, permission mode and plan mode apply to the thread right away.
 import { useEffect, useRef, useState } from "react";
 import type { ThreadHeaderView } from "../../../src/panel/protocol.ts";
 import { send } from "../../bridge.ts";
+import { ModelChip } from "../header/ModelChip.tsx";
 import { ComposerBox } from "./ComposerBox.tsx";
 import { useModelCatalog } from "./events.ts";
 import { PlanToggle, RuntimeModeSelect } from "./controls.tsx";
 import type { SendMode } from "./logic.ts";
 import { useDraft, type Draft } from "./useDraft.ts";
 
-const MOD = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl+";
+const MOD = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform) ? "Cmd+" : "Ctrl+";
 
 export function Composer({ header }: { header: ThreadHeaderView }) {
   // A fresh draft per thread.
@@ -20,7 +21,7 @@ export function Composer({ header }: { header: ThreadHeaderView }) {
 function ThreadComposer({ header }: { header: ThreadHeaderView }) {
   useModelCatalog();
   const draft = useDraft();
-  if (header.readOnly) return <p className="composer-readonly">Provider subagents can't be messaged.</p>;
+  if (header.readOnly) return <ReadOnlyNote header={header} />;
 
   const running = header.running;
   const submit = (mode: SendMode) => draft.submit(({ clientId, text, images, contexts }) => ({ type: "send", clientId, mode, text, images, contexts }));
@@ -38,11 +39,12 @@ function ThreadComposer({ header }: { header: ThreadHeaderView }) {
       <ComposerBox
         draft={draft}
         running={running}
-        placeholder={running ? `Steer, or ${MOD}Enter to queue` : "Message"}
+        placeholder={running ? `Steer, or ${MOD}Enter to queue` : "Message, @ a thread, $ a skill"}
         onSubmit={submit}
         currentThreadId={header.id}
         controls={
           <>
+            <ModelChip header={header} />
             <RuntimeModeSelect value={header.runtimeMode} onChange={(runtimeMode) => send({ type: "setRuntimeMode", runtimeMode })} />
             <PlanToggle on={plan} onToggle={() => send({ type: "setInteractionMode", interactionMode: plan ? "default" : "plan" })} />
           </>
@@ -53,26 +55,55 @@ function ThreadComposer({ header }: { header: ThreadHeaderView }) {
   );
 }
 
-/** Right of the footer: queue and stop while a run is active, send (or steer) when there's something to send. */
+/** In place of the composer for a provider subagent: why you can't write here, and the way to its parent. */
+function ReadOnlyNote({ header }: { header: ThreadHeaderView }) {
+  const parent = header.breadcrumb.at(-1);
+  return (
+    <div className="composer-readonly">
+      <i className="codicon codicon-lock" aria-hidden />
+      <span>This subagent is read-only.</span>
+      {parent ? (
+        <button type="button" className="link" title={parent.title} onClick={() => send({ type: "openThread", threadId: parent.id })}>
+          Open parent thread
+        </button>
+      ) : null}
+      <span className="spacer" />
+      <ModelChip header={header} />
+    </div>
+  );
+}
+
+/**
+ * Right of the footer. Idle: Send. While a run is active: Queue and Steer (labeled) once there's a draft,
+ * and Stop always.
+ */
 function RunActions({ running, draft, onSubmit }: { running: boolean; draft: Draft; onSubmit: (mode: SendMode) => void }) {
   const canSend = draft.hasContent && !draft.busy && !draft.uploading;
+  const sendTitle = draft.uploading ? "Waiting for images to upload" : running ? "Steer this run (Enter)" : "Send (Enter)";
   return (
     <>
       {running && draft.hasContent ? (
-        <button type="button" className="icon" title={`Queue after this run (${MOD}Enter)`} aria-label="Queue" disabled={!canSend} onClick={() => onSubmit("queue")}>
-          <i className="codicon codicon-list-ordered" />
+        <button type="button" className="composer-toggle" title={`Queue after this run (${MOD}Enter)`} aria-label="Queue" disabled={!canSend} onClick={() => onSubmit("queue")}>
+          <i className="codicon codicon-clock" aria-hidden />
+          <span className="label">Queue</span>
         </button>
       ) : null}
       {running ? (
         <button type="button" className="icon composer-stop" title="Stop the run" aria-label="Stop" onClick={() => send({ type: "stop" })}>
-          <i className="codicon codicon-debug-stop" />
+          <i className="codicon codicon-stop-circle" aria-hidden />
         </button>
       ) : null}
-      {!running || draft.hasContent ? (
-        <button type="button" className="composer-send" title={running ? "Steer (Enter)" : "Send (Enter)"} aria-label={running ? "Steer" : "Send"} disabled={!canSend} onClick={() => onSubmit(running ? "steer" : "send")}>
-          <i className="codicon codicon-arrow-up" />
+      {running && draft.hasContent ? (
+        <button type="button" className="composer-send labeled" title={sendTitle} disabled={!canSend} onClick={() => onSubmit("steer")}>
+          <i className="codicon codicon-arrow-up" aria-hidden />
+          <span>Steer</span>
         </button>
       ) : null}
+      {running ? null : (
+        <button type="button" className="composer-send" title={sendTitle} aria-label="Send" disabled={!canSend} onClick={() => onSubmit("send")}>
+          <i className="codicon codicon-arrow-up" aria-hidden />
+        </button>
+      )}
     </>
   );
 }
@@ -112,10 +143,10 @@ function QueuedBubble({ runId, text }: { runId: string; text: string }) {
         />
       )}
       <button type="button" className="icon" aria-label="Edit queued message" title="Edit" onClick={() => setEditing(text)}>
-        <i className="codicon codicon-edit" />
+        <i className="codicon codicon-edit" aria-hidden />
       </button>
       <button type="button" className="icon" aria-label="Cancel queued message" title="Cancel" onClick={() => send({ type: "cancelQueued", runId })}>
-        <i className="codicon codicon-close" />
+        <i className="codicon codicon-close" aria-hidden />
       </button>
     </li>
   );

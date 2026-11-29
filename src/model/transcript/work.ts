@@ -127,11 +127,17 @@ export function groupStatus(entries: readonly WorkEntryView[]): ItemStatus {
   return entries.some((e) => e.status === "failed" && e.kind !== "thought") ? "failed" : "done";
 }
 
-/** What a running entry is doing right now, in plain words. */
-function liveLabel(entry: WorkEntryView): string {
+/** Longest command a running group's line names; longer ones are counted instead (the entry shows them). */
+const LIVE_COMMAND_CHARS = 24;
+
+/** What a running entry is doing right now, in plain words. `commands`: how many commands are running. */
+function liveLabel(entry: WorkEntryView, commands: number): string {
   switch (entry.kind) {
-    case "command":
-      return `Running ${entry.title ?? firstLine(entry.command, 80)}`;
+    case "command": {
+      const label = entry.title ?? firstLine(entry.command, 80);
+      if (commands === 1 && label.length <= LIVE_COMMAND_CHARS) return `Running ${label}`;
+      return commands === 1 ? "Running a command" : `Running ${commands} commands`;
+    }
     case "edit":
       return `Editing ${basename(entry.path)}`;
     case "read":
@@ -146,12 +152,13 @@ function liveLabel(entry: WorkEntryView): string {
 }
 
 /**
- * The group's one line. Live: what the running entry does ("Running pnpm test"). Finished: counts,
+ * The group's one line. Live: what the running entry does ("Running pnpm test", or "Running 2 commands"
+ * so the line never repeats a long command). Finished: counts,
  * "Ran 4 commands, edited 2 files, read 3 files", with failures called out.
  */
 export function workSummary(entries: readonly WorkEntryView[]): string {
   const running = entries.findLast((e) => e.status === "running" && e.kind !== "thought") ?? entries.findLast((e) => e.status === "running");
-  if (running) return liveLabel(running);
+  if (running) return liveLabel(running, entries.filter((e) => e.kind === "command" && e.status === "running").length);
   let commands = 0;
   let searches = 0;
   let web = 0;

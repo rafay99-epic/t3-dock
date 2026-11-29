@@ -26,7 +26,12 @@ function RowContent({ row }: { row: TranscriptRow }) {
     case "user":
       return <UserRow row={row} />;
     case "assistant":
-      return <Markdown text={row.markdown} className="msg assistant" />;
+      return (
+        <>
+          <Markdown text={row.markdown} className="msg assistant" />
+          {row.streaming ? <i className="codicon codicon-loading codicon-modifier-spin streaming-cue" role="img" aria-label="Still writing" /> : null}
+        </>
+      );
     case "reasoning":
       return <ReasoningRow row={row} />;
     case "work":
@@ -48,7 +53,12 @@ function RowContent({ row }: { row: TranscriptRow }) {
     case "notice":
       return <NoticeRow row={row} />;
     case "unknown":
-      return <div className="msg unknown">Unsupported item ({row.itemType})</div>;
+      return (
+        <div className="msg unknown">
+          <i className="codicon codicon-question" aria-hidden />
+          <span>Unknown item from a newer server: {row.itemType}</span>
+        </div>
+      );
   }
 }
 

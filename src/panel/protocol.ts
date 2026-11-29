@@ -264,6 +264,7 @@ export const PanelIntent = Schema.Union([
   Schema.Struct({ type: Schema.Literal("connect") }),
   Schema.Struct({ type: Schema.Literal("retry") }),
   Schema.Struct({ type: Schema.Literal("addProject"), path: Schema.String }),
+  Schema.Struct({ type: Schema.Literal("openFolder") }),
   Schema.Struct({ type: Schema.Literal("switchProject"), projectId: Schema.String }),
   Schema.Struct({ type: Schema.Literal("openThread"), threadId: ThreadIdField }),
   Schema.Struct({ type: Schema.Literal("closeThread") }),

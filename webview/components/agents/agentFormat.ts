@@ -1,26 +1,24 @@
-// Display helpers for agent cards and the family overlay: provider monograms, model names from the
-// catalog, status icons, and a once-a-second clock for elapsed times.
+// Display helpers for agent cards and the family overlay: provider and model names from the catalog,
+// status words and meta lines, and a once-a-second clock for elapsed times. Icons live in icons.tsx.
 import { useEffect, useState } from "react";
 import type { AgentCardView, ModelOptionView, ModelRef } from "../../../src/panel/protocol.ts";
 import { formatDuration } from "../format.ts";
 
 type Status = AgentCardView["status"];
 
-const PROVIDERS: readonly (readonly [prefix: string, mono: string, label: string])[] = [
-  ["claude", "CL", "Claude"],
-  ["codex", "CX", "Codex"],
-  ["opencode", "OC", "OpenCode"],
-  ["cursor", "CU", "Cursor"],
-  ["gemini", "GE", "Gemini"],
-  ["copilot", "GH", "Copilot"],
+const PROVIDERS: readonly (readonly [prefix: string, label: string])[] = [
+  ["claude", "Claude"],
+  ["codex", "Codex"],
+  ["opencode", "OpenCode"],
+  ["cursor", "Cursor"],
+  ["gemini", "Gemini"],
+  ["copilot", "Copilot"],
 ];
 
-/** Monogram and name for a provider driver or instance id ("claudeAgent", "opencode_command_code"). */
-export function providerOf(provider: string, catalogLabel?: string): { mono: string; label: string } {
+/** A provider's name from its driver or instance id ("claudeAgent", "opencode_command_code"), unless the catalog names it. */
+function providerLabel(provider: string, catalogLabel?: string): string {
   const key = provider.toLowerCase();
-  const known = PROVIDERS.find(([prefix]) => key.startsWith(prefix));
-  if (known) return { mono: known[1], label: catalogLabel ?? known[2] };
-  return { mono: provider.slice(0, 2).toUpperCase() || "AI", label: catalogLabel ?? provider };
+  return catalogLabel ?? PROVIDERS.find(([prefix]) => key.startsWith(prefix))?.[1] ?? provider;
 }
 
 /** "claude-opus-5-5" -> "Opus 5.5"; "hub/x/glm-5.3-flash" -> "glm-5.3-flash". Used when the catalog doesn't name it. */
@@ -36,17 +34,27 @@ export function describeModel(model: ModelRef | null, catalog: readonly ModelOpt
   if (!model) return null;
   const option = catalog.find((o) => o.instanceId === model.instanceId && o.model === model.model);
   const name = option?.label && option.label !== option.model ? option.label : shortModelName(model.model);
-  return { name, provider: providerOf(model.provider, option?.providerLabel) };
+  return { name, driver: option?.provider ?? model.provider, providerLabel: providerLabel(model.provider, option?.providerLabel) };
 }
 
-export const STATUS_ICON: Record<Status, { icon: string; label: string }> = {
-  queued: { icon: "clock", label: "Queued" },
-  running: { icon: "pulse", label: "Running" },
-  waiting: { icon: "bell", label: "Needs input" },
-  done: { icon: "check", label: "Done" },
-  failed: { icon: "error", label: "Failed" },
-  stopped: { icon: "circle-slash", label: "Stopped" },
+/** The status word that leads every card and family row meta line (the icon comes from StatusIcon). */
+export const STATUS_LABEL: Record<Status, string> = {
+  queued: "Queued",
+  running: "Running",
+  waiting: "Needs input",
+  done: "Done",
+  failed: "Failed",
+  stopped: "Stopped",
 };
+
+/**
+ * The meta line after the status word: "Explore · Sonnet 5.5". Drops the model when the title already
+ * names it ("Council review: GLM 5.3 Flash") and shows "general-purpose" as "General".
+ */
+export function metaText(title: string, kind: string | null, modelName: string | undefined): string {
+  const named = modelName !== undefined && title.toLowerCase().includes(modelName.toLowerCase());
+  return [kind === "general-purpose" ? "General" : kind, named ? undefined : modelName].filter(Boolean).join(" · ");
+}
 
 export const isLive = (status: Status) => status === "running" || status === "queued" || status === "waiting";
 
