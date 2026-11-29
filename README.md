@@ -1,55 +1,54 @@
 # T3 Dock
 
-A native VS Code and Cursor client for your T3 Code server. Threads, chat, approvals and diffs live in
-the editor. T3 itself is never modified: T3 Dock is one more client next to the web, desktop and mobile apps,
-using the same pairing and the same typed RPC.
+A Cursor-style sidebar for your T3 Code server, in VS Code and Cursor. It shows the threads of the project
+you have open, renders each thread cleanly (folded commands, subagent and delegated-thread cards, approvals,
+diffs), and lets you write, steer, switch models and run agents without leaving the editor. T3 is never
+modified: the extension is one more client of your server.
 
-- **The T3 tab** (**T3: Open T3**, or click any thread): T3's own interface in one editor tab, the same in
-  VS Code and Cursor. Threads grouped by project, the thread with every command, subagent and delegated
-  thread as T3 shows them, and the side pane where a child thread opens next to its parent. The composer
-  sends, steers, queues and stops the way T3 does, with image uploads.
-- **Threads view** (activity bar): a light native list of the same threads; clicking one opens the tab.
-- **Diffs** open in the editor's own diff views, with your real file on the right when the patch still applies.
-- **Approvals** show as notifications when the tab isn't showing that thread.
-- **Status bar**: idle, running with elapsed time, approval needed, offline.
-- **Follow mode** (eye toggle): while a T3 turn runs, files the agent writes open in a preview tab with the changed lines marked. It waits while you type.
+- **Panel:** right sidebar in VS Code, T3 icon in the activity bar in Cursor (Cursor keeps the right side for
+  its agent). Follows your editor theme.
+- **Threads:** this project's threads with status; Add to T3 when the folder isn't a project yet.
+- **Transcript:** answers in markdown; each run's work folds into one line ("Ran 4 commands, edited 2 files");
+  edits open native diffs; long threads load earlier turns on demand.
+- **Composer:** Enter sends (steers while a run is going), Cmd+Enter queues; model picker (switching
+  providers hands the context over); permission and plan modes; paste images; `@` a thread, `$` a skill.
+- **Agents:** subagent and delegated cards with live progress, council runs, the family view, hand off to
+  another model, send to several models, fork, side chat, merge back.
+- **Editor:** PR status and check notifications, Keep / Undo on agent edits, Switch Thread
+  (Cmd+Alt+J), Show Panel (Cmd+Alt+L), localhost links in Simple Browser.
 
-How the tab works: it runs T3 web's own timeline code, vendored at your server's version, with T3's row
-components ported on top. See `docs/plan.md`.
-
-Design: [Figma](https://www.figma.com/design/Eoeu7255swHbMEW3xGEePl). Plan and protocol notes: `docs/plan.md` in the repo.
+Plan and architecture: `docs/plan.html` (approved plan), `docs/plan.md` (implementation map).
 
 ## Connect
 
-Run **T3: Connect**, then paste a pairing link or code from T3 (Settings, Authorized clients, Create link).
-The token (30 days) is kept in the editor's secret storage. Revoke it in T3 at any time.
+Run **T3: Connect** and paste a pairing link or code from T3 (Settings, Authorized clients, Create link). The
+token (30 days) lives in the editor's secret storage.
 
-Settings: `t3Dock.url` (default `http://localhost:3773`), `t3Dock.follow`.
+Settings: `t3Dock.url`, `t3Dock.logLevel`, `t3Dock.follow`, `t3Dock.inlineReview`, `t3Dock.notifyRunFinished`,
+`t3Dock.devtools`.
+
+## When something breaks
+
+**T3: Show Logs** opens the output channel and the log file (JSON lines, rotated, secrets redacted). Set
+`t3Dock.logLevel` to `debug` or `trace` for every RPC and stream event. **T3: Copy Diagnostics** copies
+versions, connection state and the log path.
 
 ## When T3 updates
 
 ```sh
-curl -s localhost:3773/.well-known/t3/environment   # note serverVersion
-node scripts/sync-t3.mjs v<serverVersion>           # copies T3's client code at that tag into vendor/t3
-pnpm typecheck                                     # protocol changes show up here
+node scripts/sync-t3.mjs v<serverVersion>   # T3's contracts + thread reducer at that tag
+pnpm check                                  # types, lint, tests, React Doctor
 ```
-
-The sync lists the npm packages the copied code needs (with T3's pinned versions) and warns if the
-server's `effect` version differs from ours. A version notice also appears in the
-Threads view when the server and the synced contracts differ.
 
 ## Develop
 
 ```sh
 pnpm install
-pnpm test                      # unit tests (pure seams)
-pnpm typecheck
-pnpm build                     # out/extension.cjs + out/webview.js/css
-node test/live/activate.cjs    # activates the built bundle with a fake vscode, against the server
-node test/live/preview.mjs <threadId> && node test/live/screenshot.mjs <page> shot.png   # the real tab, live
+pnpm dev                       # watch build; F5 runs the Extension Development Host
+pnpm check                     # typecheck (tsgo) + lint (our custom rules) + tests + React Doctor
+node scripts/build.mjs --dev --out=/tmp/x
+T3DOCK_OUT=/tmp/x T3DOCK_FOLDER=~/code/some-project node test/live/panel.cjs   # live, read-only
+T3DOCK_OUT=/tmp/x node test/live/preview.mjs && node test/live/screenshot.mjs /tmp/t3dock-preview.html shot.png 3000 420 900
+node test/replay/record.ts <threadId> <name>   # record a scrubbed fixture for the replay perf test
 pnpm package                   # t3-dock.vsix
-code --install-extension t3-dock.vsix --force
-cursor --install-extension t3-dock.vsix --force
 ```
-
-`node scripts/build.mjs --tab-only --out=<dir>` builds just the tab, for parallel work.
