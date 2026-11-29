@@ -2,26 +2,50 @@ name: Release
 
 on:
   push:
-    tags: ["v*"]
+    branches: [main]
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 permissions:
   contents: write
 
 jobs:
   release:
-    name: Build and attach the VSIX
+    name: Release v0.N.0
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm typecheck && pnpm lint && pnpm test
-      - run: pnpm package
-      - run: gh release create "$GITHUB_REF_NAME" t3-dock.vsix --title "T3 Dock $GITHUB_REF_NAME" --generate-notes
+      - name: Version from the commit count
+        id: version
+        run: echo "version=$(node scripts/version.mjs)" >> "$GITHUB_OUTPUT"
+      - name: Skip if already released
+        id: exists
         env:
           GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "v${{ steps.version.outputs.version }}" >/dev/null 2>&1; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Check
+        if: steps.exists.outputs.skip != 'true'
+        run: pnpm typecheck && pnpm lint && pnpm test
+      - name: Package
+        if: steps.exists.outputs.skip != 'true'
+        run: pnpm package
+      - name: Publish the GitHub release
+        if: steps.exists.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: gh release create "v$VERSION" t3-dock.vsix --target "$GITHUB_SHA" --title "T3 Dock $VERSION" --generate-notes

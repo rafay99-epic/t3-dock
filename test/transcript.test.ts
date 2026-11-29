@@ -61,7 +61,7 @@ test("busy: user message with an image, compaction divider, question card, subag
   assert.ok((question?.questions.length ?? 0) > 0);
 
   const agents = ofKind(rows, "agents")[0];
-  assert.equal(agents?.cards[0]?.title, "Spec T3 web thread layout");
+  assert.equal(agents?.cards[0]?.title, "xxxx x0 xxx xxxxxx xxxxxx");
   assert.equal(agents?.cards[0]?.status, "done");
 });
 

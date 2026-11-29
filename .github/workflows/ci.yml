@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   check:
-    name: Typecheck, lint, test, React Doctor
+    name: Check
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -25,25 +25,31 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm typecheck
-      - run: pnpm lint
-      - run: pnpm test
-      - run: pnpm run react-doctor
+      - name: Typecheck
+        run: pnpm typecheck
+      - name: Lint (custom rules, no comments, CSS)
+        run: pnpm lint
+      - name: Tests (incl. transcript timing budget)
+        run: pnpm test
+      - name: React Doctor
+        run: pnpm run react-doctor
 
-  package:
-    name: Package the extension
+  build:
+    name: Build
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    needs: check
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm package
+      - name: Build, check bundle size, package
+        run: pnpm package
       - uses: actions/upload-artifact@v4
         with:
           name: t3-dock-vsix

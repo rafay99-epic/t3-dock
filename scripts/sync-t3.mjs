@@ -16,7 +16,7 @@ const root = path.resolve(import.meta.dirname, "..");
 const out = path.join(root, "vendor/t3");
 
 const src = mkdtempSync(path.join(tmpdir(), "t3-sync-"));
-const archive = execFileSync("git", ["-C", repo, "archive", tag, "apps/web/src", "apps/web/gt.config.json", "apps/web/deps", "packages", "pnpm-workspace.yaml"], { maxBuffer: 1 << 30 });
+const archive = execFileSync("git", ["-C", repo, "archive", tag, "apps/web/src", "apps/web/gt.config.json", "apps/web/deps", "packages", "pnpm-workspace.yaml", "LICENSE"], { maxBuffer: 1 << 30 });
 execFileSync("tar", ["-x", "-C", src], { input: archive });
 
 const packages = new Map();
@@ -97,6 +97,7 @@ const deps = Object.fromEntries(Object.entries(manifest.dependencies ?? {}).filt
 manifest.dependencies = Object.fromEntries(Object.entries({ ...deps, ...linked }).sort(([a], [b]) => a.localeCompare(b)));
 writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + "\n");
 writeFileSync(path.join(out, "VERSION"), tag + "\n");
+copyFileSync(path.join(src, "LICENSE"), path.join(out, "LICENSE"));
 
 const workspace = readFileSync(path.join(src, "pnpm-workspace.yaml"), "utf8");
 const pinned = (name) => workspace.match(new RegExp(`^\\s+"?${name.replace("/", "\\/")}"?: (\\S+)$`, "m"))?.[1];

@@ -2,9 +2,14 @@
   "name": "t3-dock",
   "displayName": "T3 Dock",
   "description": "A Cursor-style sidebar for your T3 Code server: threads, agents, approvals and diffs inside VS Code and Cursor.",
-  "version": "0.10.1",
+  "version": "0.0.0",
   "publisher": "rafay99",
-  "license": "UNLICENSED",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/rafay99-epic/t3-dock"
+  },
+  "bugs": "https://github.com/rafay99-epic/t3-dock/issues",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@12.23.0",
@@ -249,7 +254,9 @@
     "test": "node --test test/*.test.ts test/replay/*.test.ts eslint/rules/*.test.ts",
     "lint": "eslint . && node scripts/check-css.mjs",
     "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm run react-doctor",
-    "package": "pnpm build && vsce package --no-dependencies --skip-license --allow-missing-repository -o t3-dock.vsix",
+    "package": "pnpm build && node scripts/check-size.mjs && vsce package $(node scripts/version.mjs) --no-update-package-json --no-git-tag-version --no-dependencies -o t3-dock.vsix",
+    "size": "node scripts/check-size.mjs",
+    "version:next": "node scripts/version.mjs",
     "react-doctor": "node scripts/check-doctor.mjs"
   },
   "dependencies": {
