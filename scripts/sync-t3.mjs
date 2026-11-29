@@ -14,12 +14,18 @@ import path from "node:path";
 
 const ENTRIES = [
   "packages/client-runtime/src/state/threadStream.ts",
+  "packages/client-runtime/src/state/threadExecution.ts",
+  "packages/client-runtime/src/state/threadCheckpoints.ts",
+  "packages/client-runtime/src/state/threadRequests.ts",
+  "packages/shared/src/orchestrationV2ThreadError.ts",
   "packages/shared/src/orchestrationV2PendingBackgroundWork.ts",
   "apps/web/src/session-logic.ts",
   "apps/web/src/components/chat/MessagesTimeline.logic.ts",
 ];
 /** Workspace packages whose whole src is copied (the host and webview import widely from them). */
 const WHOLE = ["packages/contracts/src"];
+/** Non-code files copied as is: T3 web's theme and Tailwind setup. */
+const ASSETS = ["apps/web/src/index.css"];
 
 const [tag, repo = path.join(process.env.HOME, "code/t3code")] = process.argv.slice(2);
 if (!tag) throw new Error("usage: node scripts/sync-t3.mjs <tag> [path-to-t3code]");
@@ -87,6 +93,7 @@ while (stack.length) {
     }
   }
 }
+for (const f of ASSETS) files.add(f);
 for (const dir of WHOLE) {
   for (const f of execFileSync("find", [dir, "-name", "*.ts", "!", "-name", "*.test.ts"], { cwd: src, encoding: "utf8" }).trim().split("\n")) files.add(f);
 }
@@ -120,7 +127,7 @@ const ours = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8"));
 const have = { ...ours.dependencies, ...ours.devDependencies };
 let missing = 0;
 for (const [name, from] of [...npm].sort()) {
-  const status = have[name] ? `have ${have[name]}` : (missing++, "MISSING");
+  const status = have[name] ?? have[`@types/${name}`] ? `have ${have[name] ?? have[`@types/${name}`]}` : (missing++, "MISSING");
   const pin = pinned(name);
   console.log(`${name.padEnd(28)} ${status}${pin ? `  (T3 pins ${pin})` : ""}  <- ${[...from][0]}${from.size > 1 ? ` +${from.size - 1}` : ""}`);
 }

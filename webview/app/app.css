@@ -1,0 +1,8 @@
+/* T3 web's own stylesheet (theme tokens, chat markdown, utilities), vendored at the server tag. */
+@import "../../vendor/t3/apps/web/src/index.css";
+
+/* Scan our ported components for Tailwind classes. */
+@source "./";
+
+html, body, #root { height: 100%; margin: 0; }
+body { background: var(--background); color: var(--foreground); overflow: hidden; }

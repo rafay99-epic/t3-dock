@@ -12,5 +12,5 @@
     "types": [],
     "paths": { "~/*": ["../vendor/t3/apps/web/src/*"] }
   },
-  "include": ["../webview", "../src/protocol.ts", "../src/format.ts"]
+  "include": ["../webview", "../src/protocol.ts", "../src/format.ts", "../src/t3tab/protocol.ts"]
 }
