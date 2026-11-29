@@ -104,8 +104,8 @@ export function ModelPicker(props: { value: ComposerModel | null; placement: Pla
     };
   }, [onClose]);
 
-  // Opening the picker is a request to choose: focus the filter (autoFocus, and again after the opening
-  // click settles in case it moved focus).
+  // Opening the picker is a request to choose: focus the filter once the opening click has settled (the
+  // chip's mousedown doesn't take focus, so nothing moves it back).
   useEffect(() => {
     const frame = requestAnimationFrame(() => filter.current?.focus());
     return () => cancelAnimationFrame(frame);
@@ -142,7 +142,6 @@ export function ModelPicker(props: { value: ComposerModel | null; placement: Pla
         placeholder="Filter models"
         aria-label="Filter models"
         ref={filter}
-        autoFocus
         value={query}
         onChange={(e) => {
           setQuery(e.target.value);
