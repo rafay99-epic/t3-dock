@@ -120,3 +120,5 @@ ul.rows { list-style: none; margin: 0; padding: 2px 4px; overflow-y: auto; }
 .markdown table { border-collapse: collapse; display: block; overflow-x: auto; }
 .markdown th, .markdown td { border: 1px solid var(--border); padding: 3px 8px; }
 .markdown h1, .markdown h2, .markdown h3 { font-size: 1.05em; margin: 0.8em 0 0.3em; }
+.subbar { display: flex; align-items: center; gap: 6px; padding: 0 12px; flex: none; }
+.subbar:empty { display: none; }

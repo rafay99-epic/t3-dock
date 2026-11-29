@@ -3,6 +3,10 @@
 import type { ThreadHeaderView } from "../../src/panel/protocol.ts";
 import { send } from "../bridge.ts";
 import { Transcript } from "./transcript/Transcript.tsx";
+import { Composer } from "./composer/Composer.tsx";
+import { AgentsButton } from "./header/AgentsButton.tsx";
+import { ModelChip } from "./header/ModelChip.tsx";
+import { PullRequestChip } from "./header/PullRequestChip.tsx";
 
 export function ThreadView({ header }: { header: ThreadHeaderView }) {
   const parent = header.breadcrumb.at(-1);
@@ -23,8 +27,14 @@ export function ThreadView({ header }: { header: ThreadHeaderView }) {
           <h1 title={header.title}>{header.title}</h1>
         </div>
         {header.running ? <i className="codicon codicon-loading running" aria-label="Running" /> : null}
+        <PullRequestChip pullRequest={header.pullRequest} threadId={header.id} />
+        <AgentsButton header={header} />
       </header>
+      <div className="subbar">
+        <ModelChip header={header} />
+      </div>
       <Transcript hasEarlier={header.hasEarlier} />
+      <Composer header={header} />
     </div>
   );
 }

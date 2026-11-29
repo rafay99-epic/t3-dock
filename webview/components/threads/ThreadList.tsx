@@ -5,6 +5,8 @@ import type { ProjectView, ThreadRowView } from "../../../src/panel/protocol.ts"
 import { send } from "../../bridge.ts";
 import { useStore } from "../../store.ts";
 import { relativeTime } from "../format.ts";
+import { NewThreadComposer } from "../composer/NewThreadComposer.tsx";
+import { PullRequestChip } from "../header/PullRequestChip.tsx";
 
 const STATUS: Record<ThreadRowView["state"], { icon: string; tone: string }> = {
   running: { icon: "loading", tone: "running" },
@@ -38,6 +40,7 @@ export function ThreadList({ project, others }: { project: ProjectView; others: 
           <h1 title={project.root}>{project.title}</h1>
         )}
       </header>
+      <NewThreadComposer project={project} />
       <input className="search" type="search" placeholder="Search threads" value={query} onChange={(e) => setQuery(e.target.value)} />
       <ul className="rows">
         {active.map((row) => (
@@ -84,6 +87,7 @@ function Row({ row }: { row: ThreadRowView }) {
             {row.liveAgents}
           </span>
         ) : null}
+        <PullRequestChip pullRequest={row.pullRequest} threadId={row.id} />
         <span className="meta">{word}</span>
       </button>
     </li>

@@ -8,6 +8,10 @@ import { CommandId, RuntimeRequestId, ThreadId } from "@t3tools/contracts";
 import { Connection } from "../t3/connection.ts";
 import { Threads } from "../t3/threads.ts";
 import type { HostToPanel, PanelIntent } from "./protocol.ts";
+import { agentsIntent } from "./handlers/agents.ts";
+import { editorIntent } from "./handlers/editor.ts";
+import { readingIntent } from "./handlers/reading.ts";
+import { writingIntent } from "./handlers/writing.ts";
 
 export interface PanelContext {
   readonly view: vscode.WebviewView;
@@ -80,8 +84,12 @@ export function handleIntent(intent: PanelIntent, ctx: PanelContext) {
         terminal.sendText(intent.command, false);
         return;
       }
-      default:
-        return yield* Effect.logWarning("Panel intent not handled yet", { intent: intent.type });
+      default: {
+        // Feature intents: each feature module handles its own (src/panel/handlers/*).
+        const handled = readingIntent(intent, ctx) ?? writingIntent(intent, ctx) ?? agentsIntent(intent, ctx) ?? editorIntent(intent, ctx);
+        if (handled) return yield* handled;
+        return yield* Effect.logWarning("Panel intent not handled", { intent: intent.type });
+      }
     }
   });
 }
