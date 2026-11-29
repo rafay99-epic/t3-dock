@@ -95,7 +95,8 @@ button.link:hover { text-decoration: underline; }
 .row:active, .family-row:active { background: var(--vscode-list-inactiveSelectionBackground); }
 
 /* High contrast: dashed hover edges, solid edges on whatever is selected, visible card borders (the
-   active border on cards still waiting or live), and a bolder primary button (HC fills are all black). */
+   active border on cards still waiting or live), and a primary button that is bolder and wears the
+   active border doubled (HC fills are all black, so weight alone doesn't set it apart). */
 body:is(.vscode-high-contrast, .vscode-high-contrast-light) {
   & :is(.row, .option, .entry, .family-row, .model-list button, .composer-suggest button, .pr-menu > button):hover:not(:focus-visible) {
     outline: 1px dashed var(--vscode-contrastActiveBorder, transparent);
@@ -107,7 +108,11 @@ body:is(.vscode-high-contrast, .vscode-high-contrast-light) {
   }
   & :is(.card, .agent-card) { border-color: var(--vscode-contrastBorder, var(--border)); }
   & :is(.card.pending, .agent-card:is([data-status="running"], [data-status="waiting"], [data-status="failed"])) { border-color: var(--vscode-contrastActiveBorder, var(--border)); }
-  & button.primary { font-weight: 600; }
+  & button.primary {
+    font-weight: 600;
+    border-color: var(--vscode-contrastActiveBorder, var(--vscode-contrastBorder));
+    box-shadow: inset 0 0 0 1px var(--vscode-contrastActiveBorder, transparent);
+  }
 }
 
 /* Banners: the theme's validation colors; text stays --fg, the icon carries the tone. */
@@ -202,8 +207,9 @@ ul.rows { list-style: none; margin: 0; padding: 2px 4px; overflow-y: auto; }
 .row.idle > .codicon { color: var(--muted); }
 @container (max-width: 340px) {
   .row .agents-n, .row .pr-number { display: none; }
-  /* The needs-input verb goes to screen readers only; the icon and its tooltip carry it. */
-  .row.attention .meta { position: absolute; width: 1px; height: 1px; min-width: 0; overflow: hidden; clip: rect(0 0 0 0); }
+  /* Needs-input verbs stay (short, and those are the rows to act on); "running" goes to screen readers
+     only, the spinner carries it. */
+  .row.running .meta { position: absolute; width: 1px; height: 1px; min-width: 0; overflow: hidden; clip: rect(0 0 0 0); }
 }
 .shelf > button { width: 100%; display: flex; align-items: center; gap: 4px; padding: 6px 6px 2px; color: var(--muted); font-size: var(--fs-meta); text-transform: uppercase; letter-spacing: 0.04em; }
 .shelf .count { margin-left: auto; }

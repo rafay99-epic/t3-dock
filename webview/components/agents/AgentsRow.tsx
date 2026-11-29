@@ -1,7 +1,7 @@
 // The `agents` transcript row: provider subagents and delegated threads as cards. One agent is a card;
 // several in one turn fold under "3 subagents · 2 running", open while any runs. A card with a child
-// thread opens it (drill-down); a running subagent has a Stop button next to the open chevron, and a
-// waiting one with a child thread has Review there instead.
+// thread opens it (drill-down); a running subagent has a Stop button under its timer, and a waiting one
+// with a child thread has Review there instead (its chevron hides, since Review is the same action).
 import { useState } from "react";
 import type { AgentCardView, TranscriptRow } from "../../../src/panel/protocol.ts";
 import { send } from "../../bridge.ts";
@@ -88,7 +88,8 @@ export function AgentsRow({ row }: { row: AgentsRowView }) {
  * One agent: provider icon, title, elapsed, then "Running · Explore · Sonnet 5.5" and the progress line
  * or result. A line that starts with the status word ("Stopped by you") replaces the word instead of
  * repeating it, and a leading "4 findings:" is dropped when the findings badge shows the count. A
- * stopped card with no line reads "Stopped by you". Every card reserves the chevron slot so cards align.
+ * stopped card with no line reads "Stopped by you". Elapsed and Stop/Review share a right column so timers
+ * line up across a group. Every card reserves the chevron slot so cards align.
  */
 export function AgentCard({ card, now }: { card: AgentCardView; now: number }) {
   const catalog = useStore((s) => s.models);
@@ -101,16 +102,14 @@ export function AgentCard({ card, now }: { card: AgentCardView; now: number }) {
   const line = lineIsStatus ? null : card.findings !== undefined ? card.line?.replace(FINDINGS_PREFIX, "") : (card.line ?? (card.status === "stopped" ? "Stopped by you" : null));
   const child = card.childThreadId;
   const open = child ? () => send({ type: "openThread", threadId: child }) : undefined;
+  const review = open !== undefined && card.status === "waiting";
   const body = (
     <>
       <span className="agent-provider" title={model?.providerLabel}>
         <ProviderIcon provider={model?.driver ?? ""} />
       </span>
       <span className="agent-main">
-        <span className="agent-top">
-          <span className="agent-title">{card.title}</span>
-          {time ? <span className="agent-time">{time}</span> : null}
-        </span>
+        <span className="agent-title">{card.title}</span>
         <span className="agent-meta">
           <StatusIcon status={card.status} />
           <span>
@@ -138,16 +137,21 @@ export function AgentCard({ card, now }: { card: AgentCardView; now: number }) {
       ) : (
         <div className="agent-open">{body}</div>
       )}
-      {open && card.status === "waiting" ? (
-        <button type="button" className="secondary agent-action" aria-label={`Review ${card.title}`} title="Open the thread to respond" onClick={open}>
-          Review
-        </button>
-      ) : card.canStop ? (
-        <button type="button" className="secondary agent-action" aria-label={`Stop ${card.title}`} title="Stop this subagent" onClick={() => send({ type: "stopSubagent", subagentId: card.id })}>
-          Stop
-        </button>
+      {time || review || card.canStop ? (
+        <span className="agent-side">
+          {time ? <span className="agent-time">{time}</span> : null}
+          {review ? (
+            <button type="button" className="secondary agent-action" aria-label={`Review ${card.title}`} title="Open the thread to respond" onClick={open}>
+              Review
+            </button>
+          ) : card.canStop ? (
+            <button type="button" className="secondary agent-action" aria-label={`Stop ${card.title}`} title="Stop this subagent" onClick={() => send({ type: "stopSubagent", subagentId: card.id })}>
+              Stop
+            </button>
+          ) : null}
+        </span>
       ) : null}
-      <i className={`codicon codicon-${open ? "chevron-right" : "blank"} agent-go`} aria-hidden />
+      <i className={`codicon codicon-${open && !review ? "chevron-right" : "blank"} agent-go`} aria-hidden />
     </div>
   );
 }

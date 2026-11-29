@@ -16,7 +16,10 @@ function digitIndex(e: KeyboardEvent): number | null {
   return Number(e.key) - 1;
 }
 
-/** A resolved card's status line: icon (with its tint class) and word. One expired look everywhere. */
+/**
+ * A resolved card's status line: icon (with its tint class) and word. Expired and closed share the muted
+ * circle-slash (both mean no longer answerable); declined keeps an untinted one.
+ */
 type Resolution = { readonly icon: string; readonly text: string };
 const EXPIRED: Resolution = { icon: "circle-slash muted", text: "Expired" };
 
@@ -30,7 +33,7 @@ function ResolvedStatus({ status }: { status: Resolution }) {
 
 const APPROVAL_STATUS: Record<Exclude<Row<"approval">["status"], "pending">, Resolution> = {
   approved: { icon: "check status-done", text: "Allowed" },
-  denied: { icon: "circle-slash status-failed", text: "Denied" },
+  denied: { icon: "close status-failed", text: "Denied" },
   expired: EXPIRED,
 };
 
@@ -212,7 +215,7 @@ export function QuestionCard({ row }: { row: Row<"question"> }) {
   }
   const first = row.questions.find((q) => (picks[q.id]?.length ?? 0) === 0) ?? row.questions[0];
   const keys = Math.min(first?.options.length ?? 0, 9);
-  const hint = complete ? null : keys > 0 ? `Pick an option or press 1 to ${keys}` : "Answer every question";
+  const hint = complete ? null : keys === 0 ? "Answer every question" : `Pick an option or press ${keys === 1 ? "1" : `1 to ${keys}`}`;
   return (
     <div
       className="card question-card pending"
@@ -250,7 +253,7 @@ function hostOf(link: string): string {
 const SECRET_STATUS: Record<"saved" | "declined" | "closed", Resolution> = {
   saved: { icon: "check status-done", text: "Saved" },
   declined: { icon: "circle-slash", text: "Declined" },
-  closed: { icon: "circle-outline", text: "Closed" },
+  closed: { icon: "circle-slash muted", text: "Closed" },
 };
 
 /** A secret request: masked fields sent straight to T3. Values live only in this card until sent. */

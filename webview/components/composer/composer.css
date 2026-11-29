@@ -22,10 +22,11 @@
   border: 1px solid var(--input-border);
   border-radius: var(--radius);
 }
-.composer-box:focus-within { outline: 1px solid var(--focus); outline-offset: -1px; }
-/* High contrast: the theme's border at rest, the active border only while focused. */
+.composer-box:focus-within:not(:has(.model-picker)) { outline: 1px solid var(--focus); outline-offset: -1px; }
+/* High contrast: the theme's border at rest, the active border only while focused. While the model picker is
+   open its filter carries the focus ring, not the box. */
 body:is(.vscode-high-contrast, .vscode-high-contrast-light) .composer-box { border-color: var(--vscode-contrastBorder, transparent); }
-body:is(.vscode-high-contrast, .vscode-high-contrast-light) .composer-box:focus-within { outline-color: var(--vscode-contrastActiveBorder, var(--focus)); }
+body:is(.vscode-high-contrast, .vscode-high-contrast-light) .composer-box:focus-within:not(:has(.model-picker)) { outline-color: var(--vscode-contrastActiveBorder, var(--focus)); }
 .composer-box.dragging { border-style: dashed; border-color: var(--focus); }
 
 .composer-box textarea {
@@ -66,23 +67,23 @@ body:is(.vscode-high-contrast, .vscode-high-contrast-light) .composer-box:focus-
 .composer-chip button .codicon { font-size: 12px; color: inherit; }
 .composer-chip button:hover { background: var(--vscode-toolbar-hoverBackground); color: var(--fg); }
 
-.composer-thumb { position: relative; width: 44px; height: 44px; border-radius: 4px; overflow: hidden; border: 1px solid var(--border); flex: none; }
+.composer-thumb { position: relative; width: 48px; height: 48px; border-radius: 4px; overflow: hidden; border: 1px solid var(--border); flex: none; }
 .composer-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .composer-thumb.uploading img { opacity: 0.45; }
 .composer-thumb.failed { outline: 1px solid var(--failed); outline-offset: -1px; }
 .composer-thumb.failed img { opacity: 0.4; }
-.composer-thumb .failed-mark { position: absolute; left: 2px; bottom: 2px; font-size: 12px; border-radius: 3px; background: var(--vscode-editorWidget-background, var(--input-bg)); color: var(--failed); }
+.composer-thumb .failed-mark { position: absolute; left: 2px; bottom: 2px; z-index: 1; font-size: 12px; border-radius: 3px; background: var(--vscode-inputValidation-errorBackground, var(--vscode-editorWidget-background)); color: var(--failed); }
 .composer-thumb .progress { position: absolute; left: 3px; right: 3px; bottom: 3px; height: 4px; border-radius: 2px; overflow: hidden; background: color-mix(in srgb, var(--fg) 25%, transparent); }
 .composer-thumb .progress > span { display: block; height: 100%; background: var(--vscode-progressBar-background, var(--focus)); }
 .composer-thumb button {
   position: absolute;
-  top: 2px;
-  right: 2px;
-  width: 20px;
-  height: 20px;
+  top: 0;
+  right: 0;
+  width: 18px;
+  height: 18px;
   display: grid;
   place-items: center;
-  border-radius: 3px;
+  border-radius: 0 3px 0 4px;
   background: var(--vscode-editorWidget-background, rgba(0, 0, 0, 0.6));
   color: var(--fg);
   opacity: 0;
@@ -94,13 +95,14 @@ body:is(.vscode-high-contrast, .vscode-high-contrast-light) .composer-box:focus-
 .composer-upload-error { display: flex; align-items: flex-start; gap: 6px; margin: 0; padding: 4px 9px 0; color: var(--error-fg); font-size: var(--fs-small); }
 .composer-upload-error > .codicon { font-size: 13px; margin-top: 2px; color: var(--failed); }
 
-/* Footer: attach, model, modes, then actions pinned right. The thread composer stays on one line (labels
-   ellipsize and hide in the container queries below); the new-thread one may wrap. */
-.composer-foot { display: flex; align-items: center; flex-wrap: wrap; gap: 2px; padding: 2px 4px 4px; min-height: 28px; }
-.composer:not(.new-thread) .composer-foot { flex-wrap: nowrap; }
+/* Footer: attach, model, modes, then actions pinned right. One line in both composers: labels hide in the
+   container queries below and selects ellipsize. */
+.composer-foot { display: flex; align-items: center; flex-wrap: nowrap; gap: 2px; padding: 2px 4px 4px; min-height: 28px; }
 .composer-actions { display: inline-flex; align-items: center; gap: 2px; margin-left: auto; flex: none; }
 .composer-foot .attach .codicon { font-size: 16px; }
-.model-chip, .composer-select-wrap { flex: 0 1 auto; min-width: 0; }
+/* Selects give way first (they ellipsize); the model chip's parts are whole or hidden, so it never shrinks. */
+.composer-select-wrap { flex: 0 1 auto; min-width: 0; }
+.composer-foot .model-chip { flex: none; }
 
 /* Selects draw their own chevron (SelectChevron) so it matches the model chip's. */
 .composer-select-wrap { position: relative; display: inline-flex; align-items: center; min-width: 0; color: var(--muted); }
@@ -156,14 +158,28 @@ body:is(.vscode-high-contrast, .vscode-high-contrast-light) :is(.composer-toggle
   outline-offset: -1px;
 }
 
-/* Narrow box: drop labels in steps so the footer stays on one line. Plan and effort go first, then the
-   model name (provider icon only; the name stays in its title and aria-label), then Queue. */
+/* Running with a draft: Queue, Stop and Steer need the room, so the model chip drops to its provider icon
+   (the name stays in its title and aria-label). */
+.composer[data-busy] :is(.model-chip .name, .model-chip .effort) { display: none; }
+
+/* Narrow box: drop labels in steps so the footer stays on one line. The new-thread footer has more controls,
+   so its effort and Plan label go a little earlier. Then Plan and effort everywhere, then the model name
+   (provider icon only), then Queue. */
+@container (max-width: 430px) {
+  .new-thread .model-chip .effort { display: none; }
+}
+@container (max-width: 420px) {
+  .composer.new-thread .composer-toggle .label { display: none; }
+}
 @container (max-width: 380px) {
   .composer-toggle:not(.queue) .label, .model-chip .effort { display: none; }
 }
 @container (max-width: 340px) {
   .model-chip .name { display: none; }
-  .composer-select { max-width: 84px; }
+  /* Tighter selects and gaps so "Full access" and "Local" stay whole at 300px. */
+  .composer-foot { gap: 1px; }
+  .composer-select { max-width: 96px; padding: 0 15px 0 3px; }
+  .composer-select-wrap > .codicon { right: 1px; }
 }
 @container (max-width: 320px) {
   .composer-toggle.queue .label { display: none; }
@@ -241,6 +257,8 @@ body:is(.vscode-high-contrast, .vscode-high-contrast-light) :is(.composer-toggle
 .model-chip > button:hover:not(:disabled) { background: var(--vscode-toolbar-hoverBackground); color: var(--fg); }
 .model-chip > button:disabled { cursor: default; }
 .model-chip > button > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Whole or hidden (see the container queries), never squeezed to "O...". */
+.model-chip :is(.name, .effort) { flex: none; }
 .model-chip > button .effort::before { content: "· "; }
 .model-chip > button .codicon-chevron-down { font-size: 12px; }
 .provider-icon { width: 13px; height: 13px; font-size: 13px; flex: none; }
@@ -265,12 +283,15 @@ body:is(.vscode-high-contrast, .vscode-high-contrast-light) :is(.composer-toggle
 .model-picker.above { bottom: calc(100% + 4px); }
 .model-filter { margin: 6px; padding: 3px 6px; background: var(--input-bg); color: var(--input-fg); border: 1px solid var(--input-border); border-radius: 3px; font: inherit; }
 .model-filter:focus { border-color: var(--focus); outline: 1px solid var(--focus); outline-offset: -1px; }
-/* The bottom fade covers the trailing padding, so the last row is crisp once scrolled to the end. */
+/* The bottom fade covers the trailing padding, so the last row is crisp once scrolled to the end and a row
+   scrolled into view stops above the fade. */
 .model-list {
   max-height: min(300px, 45vh);
   overflow-y: auto;
-  padding: 0 4px 8px;
-  mask-image: linear-gradient(to bottom, #000 calc(100% - 8px), transparent);
+  padding: 0 4px 16px;
+  scroll-padding-bottom: 16px;
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 16px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 16px), transparent);
 }
 .model-group {
   position: sticky;

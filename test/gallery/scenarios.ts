@@ -481,11 +481,15 @@ const PLAN_STREAMING: TranscriptRow = { kind: "plan", id: id("plan"), at: at(1),
 
 const RECORDED_PATH = new URL("./fixtures/recorded-thread.json", import.meta.url);
 /**
- * The real busy thread recorded by test/live/panel.cjs, with work summaries recomputed, plus the model
- * catalog (the recording has none).
+ * The real busy thread recorded by test/live/panel.cjs, with work summaries recomputed and headers given
+ * `attention: null` (the recording predates the field), plus the model catalog (the recording has none).
  */
 const RECORDED: readonly HostToPanel[] = [
-  ...(JSON.parse(readFileSync(RECORDED_PATH, "utf8")) as readonly HostToPanel[]).map((m): HostToPanel => (m.type === "rows" ? { ...m, patch: { ...m.patch, upsert: m.patch.upsert.map(restage) } } : m)),
+  ...(JSON.parse(readFileSync(RECORDED_PATH, "utf8")) as readonly HostToPanel[]).map((m): HostToPanel => {
+    if (m.type === "rows") return { ...m, patch: { ...m.patch, upsert: m.patch.upsert.map(restage) } };
+    if (m.type === "thread" && m.header !== null) return { ...m, header: { ...m.header, attention: m.header.attention ?? null } };
+    return m;
+  }),
   msg.models,
   msg.defaults,
 ];

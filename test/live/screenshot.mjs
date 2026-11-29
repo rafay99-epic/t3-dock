@@ -45,6 +45,8 @@ const send = (method, params = {}) => new Promise((resolve) => {
 });
 
 await send("Runtime.enable");
+// Headless pages never have window focus, so :focus would never paint in screenshots without this.
+await send("Emulation.setFocusEmulationEnabled", { enabled: true });
 await send("Log.enable");
 await send("Emulation.setDeviceMetricsOverride", { width: Number(width), height: Number(height), deviceScaleFactor: 1, mobile: false });
 await send("Page.navigate", { url: "file://" + path.resolve(page) });

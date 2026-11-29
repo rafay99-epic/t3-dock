@@ -73,11 +73,11 @@ export function FamilyOverlay({ header, members, onClose, onRefresh }: { header:
                   <i className="codicon codicon-git-merge" aria-hidden /> Merge back
                 </button>
               ) : null}
-              <button type="button" className="secondary family-action" onClick={() => setHandOff(true)}>
-                <i className="codicon codicon-send" aria-hidden /> Hand off to another model
+              <button type="button" className="secondary family-action" aria-label="Hand off to another model" title="Hand off to another model" onClick={() => setHandOff(true)}>
+                <i className="codicon codicon-send" aria-hidden /> Hand off
               </button>
-              <button type="button" className="secondary family-action" title="A new thread from this point; the original stays as it is" onClick={() => act({ type: "forkThread", sideChat: false })}>
-                <i className="codicon codicon-repo-forked" aria-hidden /> Fork from here
+              <button type="button" className="secondary family-action" aria-label="Fork from here" title="Fork from here: a new thread from this point; the original stays as it is" onClick={() => act({ type: "forkThread", sideChat: false })}>
+                <i className="codicon codicon-repo-forked" aria-hidden /> Fork
               </button>
               <button type="button" className="secondary family-action" title="Ask a side question, then merge back what's useful" onClick={() => act({ type: "forkThread", sideChat: true })}>
                 <i className="codicon codicon-comment-discussion" aria-hidden /> Side chat

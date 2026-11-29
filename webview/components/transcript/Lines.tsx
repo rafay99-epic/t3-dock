@@ -8,24 +8,23 @@ import { useOpen } from "./uiState.ts";
 
 type Row<K extends TranscriptRow["kind"]> = Extract<TranscriptRow, { kind: K }>;
 
-/** A muted toggle line with a chevron. */
-export function FoldLine({ open, onToggle, children, className }: { open: boolean; onToggle: () => void; children: React.ReactNode; className?: string }) {
+/** A muted toggle line with a chevron; `busy` puts a spinner in the chevron's place (live reasoning). */
+export function FoldLine({ open, onToggle, children, className, busy = false }: { open: boolean; onToggle: () => void; children: React.ReactNode; className?: string; busy?: boolean }) {
   return (
     <button type="button" className={`fold-line ${className ?? ""}`} aria-expanded={open} onClick={onToggle}>
-      <i className={`codicon codicon-chevron-${open ? "down" : "right"} chevron`} aria-hidden />
+      <i className={`codicon ${busy ? "codicon-loading codicon-modifier-spin" : `codicon-chevron-${open ? "down" : "right"}`} chevron`} aria-hidden />
       {children}
     </button>
   );
 }
 
-/** Thinking: open while it streams, then folded to "Thought for 12s". */
+/** Thinking: open while it streams (a spinner in the chevron slot), then folded to "Thought for 12s". */
 export function ReasoningRow({ row }: { row: Row<"reasoning"> }) {
   const [open, setOpen] = useOpen(row.id, row.streaming);
   const label = row.streaming ? "Thinking" : row.durationMs !== null && row.durationMs >= 1000 ? `Thought for ${formatDuration(row.durationMs)}` : "Thought";
   return (
     <div className="reasoning">
-      <FoldLine open={open} onToggle={() => setOpen(!open)}>
-        {row.streaming ? <i className="codicon codicon-loading codicon-modifier-spin" aria-hidden /> : null}
+      <FoldLine open={open} onToggle={() => setOpen(!open)} busy={row.streaming}>
         <span>{label}</span>
       </FoldLine>
       {open && row.text ? <div className="reasoning-text">{row.text}</div> : null}

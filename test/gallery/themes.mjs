@@ -89,6 +89,8 @@ const light = {
   "dropdown-background": "#ffffff",
   "dropdown-foreground": "#3b3b3b",
   "textCodeBlock-background": "#f8f8f8",
+  "textPreformat-background": "#0000001f",
+  "textPreformat-foreground": "#3b3b3b",
   "textLink-foreground": "#005fb8",
   "charts-blue": "#1a85ff",
   "charts-green": "#388a34",

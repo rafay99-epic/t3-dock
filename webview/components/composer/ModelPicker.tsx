@@ -49,8 +49,10 @@ export function ModelButton(props: {
         title={title}
         // The name can hide in a narrow box (icon only), so the accessible name doesn't rely on it.
         aria-label={`Model: ${title}`}
-        // The picker closes on any mousedown outside it; keep that from reopening it on the click that follows.
+        // Keep focus where it is (the picker's filter once open), and since the picker closes on any mousedown
+        // outside it, keep that from reopening it on the click that follows.
         onMouseDown={(e) => {
+          e.preventDefault();
           if (open) e.stopPropagation();
         }}
         onClick={() => setOpen((o) => !o)}
@@ -102,8 +104,12 @@ export function ModelPicker(props: { value: ComposerModel | null; placement: Pla
     };
   }, [onClose]);
 
-  // Opening the picker is a request to choose: focus the filter.
-  useEffect(() => filter.current?.focus(), []);
+  // Opening the picker is a request to choose: focus the filter (autoFocus, and again after the opening
+  // click settles in case it moved focus).
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => filter.current?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, []);
 
   const q = query.trim().toLowerCase();
   const visible = q ? options.filter((o) => `${o.label} ${o.providerLabel} ${o.model}`.toLowerCase().includes(q)) : options;
@@ -136,6 +142,7 @@ export function ModelPicker(props: { value: ComposerModel | null; placement: Pla
         placeholder="Filter models"
         aria-label="Filter models"
         ref={filter}
+        autoFocus
         value={query}
         onChange={(e) => {
           setQuery(e.target.value);

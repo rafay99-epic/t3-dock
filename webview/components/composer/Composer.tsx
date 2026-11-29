@@ -28,7 +28,8 @@ function ThreadComposer({ header }: { header: ThreadHeaderView }) {
   const plan = header.interactionMode === "plan";
 
   return (
-    <div className="composer">
+    // data-busy: Queue, Stop and Steer are all showing, so the model chip drops to its icon (composer.css).
+    <div className="composer" data-busy={running && draft.hasContent ? "" : undefined}>
       {header.queued.length > 0 ? (
         <ul className="composer-queued" aria-label="Queued messages">
           {header.queued.map((q) => (

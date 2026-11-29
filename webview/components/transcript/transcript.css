@@ -51,7 +51,8 @@ button.chip:hover { background: var(--hover); }
 
 /* Unknown items and rows that failed to render. */
 .msg.unknown { display: flex; align-items: center; gap: 6px; font-size: var(--fs-small); color: var(--muted); }
-.msg.unknown .codicon { font-size: 12px; flex: none; }
+/* Icon in the same 16px slot as notice icons, so the text lines up with theirs. */
+.msg.unknown .codicon { font-size: 12px; width: 16px; text-align: center; flex: none; }
 .vrow > .msg.notice.error { color: var(--error-fg); font-size: var(--fs-small); }
 
 /* Reasoning */
@@ -93,8 +94,10 @@ button.chip:hover { background: var(--hover); }
 .turn { display: flex; align-items: center; gap: 8px; min-height: 22px; font-size: var(--fs-small); color: var(--muted); font-variant-numeric: tabular-nums; border-top: 1px solid var(--border); padding-top: 4px; }
 .turn .fold-line .codicon:not(.chevron) { font-size: 12px; }
 .turn .status-done { color: var(--muted); }
-/* Duration, dot and file count sit tighter than the row's other parts. */
+/* Duration, dot and file count sit tighter than the row's other parts; the fold line drops its right
+   padding so the gaps either side of the dot match. */
 .turn-sum { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
+.turn-sum .fold-line { padding-right: 0; }
 .turn-files { white-space: nowrap; }
 .turn-diff { font-size: var(--fs-small); white-space: nowrap; }
 .turn-spacer { flex: 1; }
@@ -102,7 +105,8 @@ button.chip:hover { background: var(--hover); }
 /* Dividers and notices */
 .divider { display: flex; align-items: center; gap: 6px; font-size: var(--fs-meta); color: var(--muted); }
 .divider::before, .divider::after { content: ""; flex: 1; border-top: 1px solid var(--border); }
-.divider > span { max-width: 80%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Long text (a worktree path) wraps to a second line instead of losing its tail. */
+.divider > span { max-width: 80%; overflow-wrap: anywhere; text-align: center; }
 .notice-row { display: flex; align-items: flex-start; gap: 6px; font-size: var(--fs-small); color: var(--muted); }
 .notice-row .codicon { margin-top: 2px; flex: none; }
 .notice-row.warning .codicon { color: var(--attention); }
@@ -160,9 +164,9 @@ button.chip:hover { background: var(--hover); }
 .option-key { flex: none; margin-left: auto; padding-left: 8px; font-size: var(--fs-meta); color: var(--muted); font-variant-numeric: tabular-nums; }
 .option-body { display: flex; flex-direction: column; min-width: 0; }
 .option-description { font-size: var(--fs-meta); color: var(--muted); }
-/* The answer's check matches a picked option's. */
+/* The answer's check is green like Allowed and Saved; --focus stays for the live picked option. */
 .question-answer { font-size: var(--fs-small); color: var(--muted); display: flex; gap: 6px; align-items: center; }
-.question-answer .codicon { font-size: 14px; flex: none; color: var(--focus); }
+.question-answer .codicon { font-size: 14px; flex: none; color: var(--success); }
 
 /* Plan steps */
 .plan-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-small); }

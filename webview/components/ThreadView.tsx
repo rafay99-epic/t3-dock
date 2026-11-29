@@ -13,6 +13,8 @@ import { useNow } from "./useNow.ts";
 
 export function ThreadView({ header }: { header: ThreadHeaderView }) {
   const parent = header.breadcrumb.at(-1);
+  // Loose `!= null`: an older host may omit `attention`, and missing must read as "not waiting".
+  const waiting = header.attention != null;
   return (
     <div className="thread">
       <header className="bar">
@@ -29,7 +31,7 @@ export function ThreadView({ header }: { header: ThreadHeaderView }) {
           {header.breadcrumb.length > 0 ? <span className="parent">{parent?.title}</span> : null}
           <h1 title={header.title}>{header.title}</h1>
         </div>
-        {header.running || header.attention !== null ? <RunStatus startedAt={header.runStartedAt} waiting={header.attention !== null} /> : null}
+        {header.running || waiting ? <RunStatus startedAt={header.runStartedAt} waiting={waiting} /> : null}
         <PullRequestChip pullRequest={header.pullRequest} threadId={header.id} />
         <AgentsButton header={header} />
       </header>

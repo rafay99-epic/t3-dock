@@ -13,12 +13,13 @@
 .row .pr-chip .checks { width: 16px; justify-content: center; margin-left: 0; }
 
 /* Header: the chip is a borderless button that opens the menu; as the header (.bar, a size container)
-   narrows, the checks word goes first, then the state word, leaving icons and number. */
+   narrows, the checks word and a draft's "draft" go first (its icon already says draft), then the other
+   state words, leaving icons and number. */
 .pr { flex: none; }
 button.pr-chip { padding: 2px 4px; border-radius: 4px; }
 button.pr-chip:hover { background: var(--vscode-toolbar-hoverBackground); color: var(--fg); }
 @container (max-width: 460px) {
-  .pr-chip .checks .pr-word { display: none; }
+  .pr-chip .checks .pr-word, .pr-chip.draft .pr-word { display: none; }
 }
 @container (max-width: 360px) {
   .pr-chip .pr-word { display: none; }

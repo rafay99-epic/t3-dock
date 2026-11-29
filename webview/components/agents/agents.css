@@ -20,8 +20,10 @@
 .agent-provider { flex: none; display: inline-grid; place-items: center; width: 16px; height: 18px; }
 .agent-providers .provider-icon, .agent-provider .provider-icon { width: 16px; height: 16px; font-size: 16px; color: var(--muted); }
 
-/* A card with a child thread: the open button's ::before covers the whole card, so the chevron is part
-   of the target, while Stop or Review sits above it. Cards without a child keep a blank chevron slot. */
+/* A card with a child thread: the open button's ::before covers the whole card, so the timer column and
+   chevron are part of the target, while Stop or Review sits above it. The right column (timer, then
+   Stop/Review) keeps every timer on one right edge. Cards without a child, or showing Review, keep a
+   blank chevron slot. */
 .agent-card { position: relative; display: flex; align-items: flex-start; border: 1px solid var(--vscode-contrastBorder, var(--border)); border-radius: var(--radius); }
 .agent-card[data-status="running"] { border-color: color-mix(in srgb, var(--running) 45%, var(--border)); }
 .agent-card[data-status="waiting"] { border-color: color-mix(in srgb, var(--attention) 55%, var(--border)); }
@@ -30,8 +32,7 @@
 .agent-open { flex: 1; min-width: 0; display: flex; align-items: flex-start; gap: 8px; padding: 6px 8px; text-align: left; border-radius: var(--radius); }
 button.agent-open::before { content: ""; position: absolute; inset: 0; border-radius: inherit; }
 .agent-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.agent-top { display: flex; align-items: baseline; gap: 6px; }
-.agent-title { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.agent-title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .agent-time { color: var(--muted); font-size: var(--fs-meta); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .agent-meta { display: flex; align-items: center; gap: 4px; color: var(--muted); font-size: var(--fs-meta); min-width: 0; }
 .agent-meta > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -39,8 +40,9 @@ button.agent-open::before { content: ""; position: absolute; inset: 0; border-ra
 .agent-findings { margin-left: auto; color: var(--fg); flex: none; font-variant-numeric: tabular-nums; }
 .agent-line { color: var(--muted); font-size: var(--fs-small); overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
 [data-status="failed"] .agent-line { color: var(--error-fg); }
+.agent-side { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; padding: 6px 0; margin-right: 6px; }
 .agent-go { flex: none; color: var(--muted); align-self: center; margin-right: 6px; }
-.agent-action { position: relative; align-self: center; height: 22px; padding: 0 8px; margin-right: 6px; font-size: var(--fs-meta); }
+.agent-action { position: relative; height: 22px; padding: 0 8px; font-size: var(--fs-meta); }
 
 /* Header button: `button.icon` would fix the width and wrap the count under the icon. */
 button.icon.agents-button { width: auto; min-width: 22px; padding: 0 4px; display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
@@ -70,8 +72,11 @@ button.icon.agents-button.live { color: var(--running); }
 .family-meta { color: var(--muted); font-size: var(--fs-meta); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .family-time { color: var(--muted); font-size: var(--fs-meta); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .family-note { margin: 0; padding: 12px; color: var(--muted); }
+.family-overlay .bar h1 { min-width: 0; }
+.family-overlay .bar button { flex: none; }
 .family-actions { flex: none; display: flex; flex-wrap: wrap; gap: 6px; padding: 6px 8px; border-top: 1px solid var(--border); }
-.family-action { display: inline-flex; align-items: center; gap: 6px; }
+/* Short labels and 8px padding keep all four actions (side chat: Merge back first) on one row at 420px. */
+.family-actions .family-action { display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px; }
 
 /* Hand-off form */
 .handoff { flex: 1 1 100%; display: flex; flex-direction: column; gap: 8px; padding: 2px 0; }

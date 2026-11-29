@@ -34,7 +34,7 @@ export const CHIP_ICON: Record<ContextChipView["kind"] | "mention", string> = {
   other: "tag",
 };
 
-/** A provider's mark by driver kind: small SVGs for Claude and Codex, codicons for the rest. */
+/** A provider's mark by driver kind: small SVGs for Claude and Codex, codicons for the rest (never `terminal`, which means a command). */
 export function ProviderIcon({ provider }: { provider: string }) {
   if (provider === "claudeAgent") {
     return (
@@ -51,6 +51,6 @@ export function ProviderIcon({ provider }: { provider: string }) {
       </svg>
     );
   }
-  const codicon = provider === "opencode" ? "terminal" : provider === "cursor" ? "inspect" : "hubot";
+  const codicon = provider === "opencode" ? "server-process" : provider === "cursor" ? "inspect" : "hubot";
   return <i className={`codicon codicon-${codicon} provider-icon`} aria-hidden />;
 }
