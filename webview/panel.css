@@ -21,7 +21,22 @@
   --failed: var(--vscode-errorForeground, #f14c4c);
   --success: var(--vscode-charts-green, #89d185);
   --link: var(--vscode-textLink-foreground);
+  /* Status TEXT uses the list tokens (AA in light themes); the raw tokens above are for icons. */
+  --warn-fg: var(--vscode-list-warningForeground, var(--attention));
+  --error-fg: var(--vscode-list-errorForeground, var(--failed));
+  /* Type scale from the user's font size. */
+  --fs-meta: calc(var(--vscode-font-size) - 2px);
+  --fs-small: calc(var(--vscode-font-size) - 1px);
 }
+body.vscode-light { --muted: color-mix(in srgb, var(--vscode-descriptionForeground) 78%, transparent); }
+
+/* Status icon tints for StatusIcon (components/icons.tsx). Only icons get color; text stays --fg/--muted. */
+.status-running { color: var(--running); }
+.status-waiting { color: var(--attention); }
+.status-queued, .status-stopped { color: var(--muted); }
+.status-done { color: var(--success); }
+.status-failed { color: var(--failed); }
+@media (prefers-reduced-motion: reduce) { .codicon-modifier-spin { animation: none; } }
 
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; margin: 0; padding: 0; }

@@ -6,7 +6,8 @@ import { send } from "../../bridge.ts";
 import { useStore } from "../../store.ts";
 import { useModelCatalog } from "../composer/events.ts";
 import { effortLabel } from "../composer/logic.ts";
-import { ModelPicker, ProviderIcon } from "../composer/ModelPicker.tsx";
+import { ModelPicker } from "../composer/ModelPicker.tsx";
+import { ProviderIcon } from "../icons.tsx";
 
 /** Per thread, the last pick made here, so the chip can show its effort (the header doesn't carry it). */
 const picks = new Map<string, ComposerModel>();

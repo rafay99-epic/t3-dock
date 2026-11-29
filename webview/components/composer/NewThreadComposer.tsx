@@ -7,7 +7,8 @@ import { ComposerBox } from "./ComposerBox.tsx";
 import { useDefaults, useModelCatalog } from "./events.ts";
 import { PlanToggle, RuntimeModeSelect } from "./controls.tsx";
 import { effortLabel } from "./logic.ts";
-import { ModelPicker, ProviderIcon } from "./ModelPicker.tsx";
+import { ModelPicker } from "./ModelPicker.tsx";
+import { ProviderIcon } from "../icons.tsx";
 import { useDraft } from "./useDraft.ts";
 
 export function NewThreadComposer({ project }: { project: ProjectView }) {

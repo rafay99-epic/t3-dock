@@ -3,21 +3,13 @@
 import { useEffect, useRef, useState } from "react";
 import type { AttachmentView, ContextChipView, TranscriptRow } from "../../../src/panel/protocol.ts";
 import { send } from "../../bridge.ts";
+import { CHIP_ICON } from "../icons.tsx";
 import { requestImageUrl, useOpen } from "./uiState.ts";
 
 type UserRowView = Extract<TranscriptRow, { kind: "user" }>;
 
 const LONG_CHARS = 700;
 const LONG_LINES = 14;
-
-const CHIP_ICON: Record<ContextChipView["kind"], string> = {
-  thread: "comment-discussion",
-  skill: "sparkle",
-  file: "file",
-  selection: "list-selection",
-  terminal: "terminal",
-  other: "tag",
-};
 
 function Chip({ chip }: { chip: ContextChipView }) {
   const open =

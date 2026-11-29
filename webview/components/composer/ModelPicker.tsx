@@ -4,27 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { ComposerModel, ModelOptionView } from "../../../src/panel/protocol.ts";
 import { useStore } from "../../store.ts";
 import { effortLabel } from "./logic.ts";
-
-/** A provider's mark by driver kind: small SVGs for Claude and Codex, codicons for the rest. */
-export function ProviderIcon({ provider }: { provider: string }) {
-  if (provider === "claudeAgent") {
-    return (
-      <svg className="provider-icon" viewBox="0 0 16 16" aria-hidden>
-        <path d="M8 1.5v13M1.5 8h13M3.4 3.4l9.2 9.2M12.6 3.4l-9.2 9.2" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-      </svg>
-    );
-  }
-  if (provider === "codex") {
-    return (
-      <svg className="provider-icon" viewBox="0 0 16 16" aria-hidden>
-        <path d="M8 1.8l5.4 3.1v6.2L8 14.2l-5.4-3.1V4.9z" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
-        <circle cx="8" cy="8" r="1.8" fill="currentColor" />
-      </svg>
-    );
-  }
-  const codicon = provider === "opencode" ? "terminal" : provider === "cursor" ? "inspect" : "hubot";
-  return <i className={`codicon codicon-${codicon} provider-icon`} aria-hidden />;
-}
+import { ProviderIcon } from "../icons.tsx";
 
 /** Options grouped by provider instance, in catalog order. */
 function groups(options: readonly ModelOptionView[]) {
