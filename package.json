@@ -2,7 +2,7 @@
   "name": "t3-dock",
   "displayName": "T3 Dock",
   "description": "A Cursor-style sidebar for your T3 Code server: threads, agents, approvals and diffs inside VS Code and Cursor.",
-  "version": "0.10.0",
+  "version": "0.10.1",
   "publisher": "rafay99",
   "license": "UNLICENSED",
   "private": true,
@@ -137,6 +137,12 @@
         "title": "Open T3 on the Other Side",
         "category": "T3",
         "icon": "$(split-horizontal)"
+      },
+      {
+        "command": "t3Dock.moveToAgentSide",
+        "title": "Move Panel Next to Cursor's Agent",
+        "category": "T3",
+        "enablement": "t3dock.cursor"
       }
     ],
     "menus": {
@@ -156,6 +162,10 @@
         {
           "command": "t3Dock.keepAllHunks",
           "when": "t3dock.reviewing"
+        },
+        {
+          "command": "t3Dock.moveToAgentSide",
+          "when": "t3dock.cursor"
         }
       ]
     },

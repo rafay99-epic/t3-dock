@@ -29,7 +29,8 @@ export function activate(ctx: vscode.ExtensionContext): void {
     panel.openThread(threadId);
     void vscode.commands.executeCommand(isCursor ? "t3dock.panel.focus" : "t3dock.panelRight.focus");
   };
-  // Cursor keeps the right sidebar for its agent: there the panel lives in the activity bar.
+  // Cursor rejects extension views in its right sidebar: the panel starts in the activity bar, and
+  // "T3: Move Panel Next to Cursor's Agent" moves it beside the agent (Cursor remembers the move).
   const isCursor = /cursor/i.test(vscode.env.appName);
   void vscode.commands.executeCommand("setContext", "t3dock.cursor", isCursor);
 
@@ -124,6 +125,12 @@ export function activate(ctx: vscode.ExtensionContext): void {
     }))),
     command("t3Dock.openBeside", () => {
       panel.openBeside();
+    }),
+    // Cursor rejects extension views in its right sidebar, but lets the user move one there and remembers it.
+    // Focus the panel, then open Cursor's own "Move View" picker; choose "New Secondary Side Bar Entry".
+    command("t3Dock.moveToAgentSide", async () => {
+      await vscode.commands.executeCommand("t3dock.panel.focus");
+      await vscode.commands.executeCommand("workbench.action.moveFocusedView", "t3dock.panel");
     }),
     command("t3Dock.openThread", (arg) => {
       if (typeof arg === "string") reveal(arg);

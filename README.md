@@ -5,8 +5,9 @@ you have open, renders each thread cleanly (folded commands, subagent and delega
 diffs), and lets you write, steer, switch models and run agents without leaving the editor. T3 is never
 modified: the extension is one more client of your server.
 
-- **Panel:** right sidebar in VS Code, T3 icon in the activity bar in Cursor (Cursor keeps the right side for
-  its agent). Follows your editor theme.
+- **Panel:** right sidebar in VS Code. In Cursor it starts in the activity bar (Cursor won't let extensions
+  place themselves on the agent side); run **T3: Move Panel Next to Cursor's Agent** and pick "New Secondary
+  Side Bar Entry" to put it there, and Cursor remembers it. Follows your editor theme.
 - **Threads:** this project's threads with status; Add to T3 when the folder isn't a project yet.
 - **Transcript:** answers in markdown; each run's work folds into one line ("Ran 4 commands, edited 2 files");
   edits open native diffs; long threads load earlier turns on demand.
