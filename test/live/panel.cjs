@@ -22,6 +22,9 @@ const channel = Object.fromEntries(["error", "warn", "info", "debug", "trace"].m
 const vscode = {
   EventEmitter,
   Disposable: { from: (...ds) => ({ dispose: () => ds.forEach((d) => d.dispose?.()) }) },
+  // Editor features (CodeLens review, decorations) register here; the harness only needs them not to throw.
+  languages: new Proxy({}, { get: () => () => disposable() }),
+  CodeLens: class {},
   ThemeColor: class { constructor(id) { this.id = id; } },
   Uri: { joinPath: (u, ...p) => ({ fsPath: path.join(u.fsPath, ...p), toString: () => path.join(u.fsPath, ...p) }), file: (p) => ({ fsPath: p, toString: () => p }) },
   StatusBarAlignment: { Left: 1, Right: 2 },
@@ -62,6 +65,15 @@ const vscode = {
     activeTextEditor: undefined,
   },
 };
+// Anything else the extension subscribes to: onDid* events become no-ops, editor lists are empty.
+const lenient = (o) =>
+  new Proxy(o, {
+    get: (t, k) =>
+      k in t ? t[k] : k === "tabGroups" ? { all: [], onDidChangeTabs: () => disposable() } : k === "visibleTextEditors" ? [] : () => disposable(),
+  });
+vscode.window = lenient(vscode.window);
+vscode.workspace = lenient(vscode.workspace);
+vscode.commands = lenient(vscode.commands);
 const load = Module._load;
 Module._load = function (request, ...rest) { return request === "vscode" ? vscode : load.call(this, request, ...rest); };
 

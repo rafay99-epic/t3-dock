@@ -1,5 +1,6 @@
 // Right side of the status bar: idle, running with elapsed time, approval needed, offline.
-// Clicking always goes somewhere useful: connect, retry, the waiting thread or the running one.
+// Clicking always goes somewhere useful: connect, retry, the waiting thread, the running one (or a
+// pick of them when several run), else the panel.
 import * as DateTime from "effect/DateTime";
 import * as vscode from "vscode";
 import { formatElapsed } from "../format.ts";
@@ -46,7 +47,7 @@ export class StatusBar implements vscode.Disposable {
     else if (c.kind === "offline") this.set("$(debug-disconnect) T3 offline", `${c.message}. Click to retry now.`, { command: "t3Dock.refresh", title: "Retry" });
     else if (c.kind === "connecting") this.set("$(sync) T3", "Connecting to T3", undefined);
     else if (waiting.length) {
-      this.set(`$(shield) T3 ${waiting.length > 1 ? `${waiting.length} waiting` : "approval needed"}`, "Go to the thread waiting on you", {
+      this.set(`$(shield) T3 ${waiting.length > 1 ? `${waiting.length} waiting` : "approval needed"}`, `Waiting on you:\n${waiting.map((t) => t.title).join("\n")}`, {
         command: "t3Dock.focusAttention",
         title: "Go to thread",
       });
@@ -56,8 +57,8 @@ export class StatusBar implements vscode.Disposable {
       const others = running.length > 1 ? ` +${running.length - 1}` : "";
       this.set(`$(play-circle) T3 running ${elapsed}${others}`, timed.title, { command: "t3Dock.openThread", title: "Open thread", arguments: [timed.id] });
     } else if (running.length) {
-      this.set(`$(play-circle) T3 ${running.length} running`, running.map((t) => t.title).join("\n"), { command: "workbench.view.extension.t3dock", title: "Show threads" });
-    } else this.set("$(comment-discussion) T3", "Show T3 threads", { command: "workbench.view.extension.t3dock", title: "Show threads" });
+      this.set(`$(play-circle) T3 ${running.length} running`, running.map((t) => t.title).join("\n"), { command: "t3Dock.switchThread", title: "Pick a thread" });
+    } else this.set("$(comment-discussion) T3", "Show T3 threads", { command: "t3Dock.showPanel", title: "Show threads" });
 
     // Tick only while showing an elapsed time; it's a text update, not an animation.
     const ticking = c.kind === "online" && !waiting.length && Boolean(timed);

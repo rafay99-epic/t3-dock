@@ -1,0 +1,50 @@
+/* Editor features: the PR chip (thread rows and header) and its menu. State and checks always pair an
+   icon with a word or a distinct icon shape; color only reinforces. */
+.pr-chip { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; color: var(--muted); white-space: nowrap; flex: none; }
+.pr-chip .checks { display: inline-flex; align-items: center; gap: 2px; margin-left: 2px; }
+.pr-chip.open > .codicon:first-child { color: var(--success); }
+.pr-chip.merged > .codicon:first-child { color: var(--vscode-charts-purple, #b180d7); }
+.pr-chip.closed > .codicon:first-child { color: var(--failed); }
+.pr-chip.checks-passing .checks { color: var(--success); }
+.pr-chip.checks-failing .checks { color: var(--failed); }
+.pr-chip.checks-running .checks { color: var(--attention); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Header: the chip is a button that opens the menu. */
+.pr { position: relative; flex: none; }
+button.pr-chip { padding: 2px 6px; border-radius: 4px; border: 1px solid var(--border); }
+button.pr-chip:hover { background: var(--vscode-toolbar-hoverBackground); color: var(--fg); }
+
+.pr-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 20;
+  min-width: 200px;
+  display: flex;
+  flex-direction: column;
+  padding: 4px;
+  background: var(--vscode-menu-background, var(--bubble));
+  color: var(--vscode-menu-foreground, var(--fg));
+  border: 1px solid var(--vscode-menu-border, var(--border));
+  border-radius: var(--radius);
+  box-shadow: 0 2px 8px var(--vscode-widget-shadow, rgba(0, 0, 0, 0.36));
+}
+.pr-menu > button { display: flex; align-items: center; gap: 8px; padding: 4px 8px; border-radius: 4px; text-align: left; white-space: nowrap; }
+.pr-menu > button:hover, .pr-menu > button:focus-visible { background: var(--vscode-menu-selectionBackground, var(--active)); color: var(--vscode-menu-selectionForeground, var(--active-fg)); }
+.pr-link { display: flex; flex-direction: column; gap: 4px; padding: 4px; }
+.pr-menu > button + .pr-link { border-top: 1px solid var(--border); margin-top: 4px; padding-top: 8px; }
+.pr-link label { font-size: 11px; color: var(--muted); }
+.pr-link > div { display: flex; gap: 4px; }
+.pr-link input {
+  flex: 1;
+  min-width: 0;
+  padding: 3px 6px;
+  background: var(--input-bg);
+  color: var(--input-fg);
+  border: 1px solid var(--input-border);
+  border-radius: 2px;
+  font: inherit;
+}
+.pr-link input:focus { outline: 1px solid var(--focus); outline-offset: -1px; }
+.pr-link button.primary:disabled { opacity: 0.5; cursor: default; }

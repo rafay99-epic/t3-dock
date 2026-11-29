@@ -89,8 +89,8 @@ export function reconstructBefore(current: string, patch: FilePatch): string | n
   return lines.join("\n");
 }
 
-/** Searches outward from `near` for `block` as a contiguous run of lines. */
-function findBlock(lines: readonly string[], block: readonly string[], near: number): number | null {
+/** Searches outward from `near` for `block` as a contiguous run of lines. Also used by inline review. */
+export function findBlock(lines: readonly string[], block: readonly string[], near: number): number | null {
   const matches = (at: number) => block.every((text, i) => lines[at + i] === text);
   for (let d = 0; d <= lines.length; d++) {
     if (near - d >= 0 && matches(near - d)) return near - d;

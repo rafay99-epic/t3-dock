@@ -1,11 +1,15 @@
 // One transcript row, read from the store by id so a patch re-renders only the rows it touched.
 // Each row renders inside an error boundary: one bad row never blanks the panel.
 import { Component, memo, type ReactNode } from "react";
-import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
 import type { TranscriptRow } from "../../../src/panel/protocol.ts";
 import { send } from "../../bridge.ts";
 import { useStore } from "../../store.ts";
+import { AgentsRow } from "../agents/AgentsRow.tsx";
+import { Markdown } from "../markdown/Markdown.tsx";
+import { ApprovalCard, PlanCard, QuestionCard, SecretCard } from "./Cards.tsx";
+import { DividerRow, NoticeRow, ReasoningRow, TurnRow } from "./Lines.tsx";
+import { UserRow } from "./UserRow.tsx";
+import { WorkRow } from "./WorkRow.tsx";
 
 export const Row = memo(function Row({ id }: { id: string }) {
   const row = useStore((s) => s.rowsById.get(id));
@@ -20,15 +24,31 @@ export const Row = memo(function Row({ id }: { id: string }) {
 function RowContent({ row }: { row: TranscriptRow }) {
   switch (row.kind) {
     case "user":
-      return <div className="msg user">{row.text}</div>;
+      return <UserRow row={row} />;
     case "assistant":
-      return (
-        <div className="msg assistant markdown">
-          <ReactMarkdown remarkPlugins={[remarkGfm]}>{row.markdown}</ReactMarkdown>
-        </div>
-      );
-    default:
-      return <div className="msg unknown">{row.kind === "unknown" ? row.itemType : row.kind}</div>;
+      return <Markdown text={row.markdown} className="msg assistant" />;
+    case "reasoning":
+      return <ReasoningRow row={row} />;
+    case "work":
+      return <WorkRow row={row} />;
+    case "agents":
+      return <AgentsRow row={row} />;
+    case "approval":
+      return <ApprovalCard row={row} />;
+    case "question":
+      return <QuestionCard row={row} />;
+    case "secret":
+      return <SecretCard row={row} />;
+    case "plan":
+      return <PlanCard row={row} />;
+    case "divider":
+      return <DividerRow row={row} />;
+    case "turn":
+      return <TurnRow row={row} />;
+    case "notice":
+      return <NoticeRow row={row} />;
+    case "unknown":
+      return <div className="msg unknown">Unsupported item ({row.itemType})</div>;
   }
 }
 

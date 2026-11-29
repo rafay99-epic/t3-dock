@@ -5,8 +5,19 @@ import type { OrchestrationV2ThreadProjection } from "@t3tools/contracts";
 import type { ThreadStreamState } from "@t3tools/client-runtime/state/thread-stream";
 import type { ModelRef, ThreadHeaderView } from "../panel/protocol.ts";
 import type { ShellState } from "../state/shell.ts";
+import { threadPullRequestView } from "../editor/pullRequests.ts";
 
-const LIVE_RUN = new Set(["queued", "preparing", "starting", "running", "waiting"]);
+/** A run that is doing something now; "queued" runs wait behind it and show as queued messages. */
+const LIVE_RUN = new Set(["preparing", "starting", "running", "waiting"]);
+
+/** Messages queued behind the active run, in queue order, with their text. */
+function queuedMessages(projection: OrchestrationV2ThreadProjection): { id: string; text: string }[] {
+  const textById = new Map(projection.messages.map((message) => [message.id, message.text] as const));
+  return projection.runs
+    .filter((run) => run.status === "queued")
+    .sort((a, b) => (a.queuePosition ?? Number.MAX_SAFE_INTEGER) - (b.queuePosition ?? Number.MAX_SAFE_INTEGER))
+    .map((run) => ({ id: run.id, text: textById.get(run.userMessageId) ?? "" }));
+}
 
 /** A model reference before the catalog names it: the slug is the label. */
 export function modelRefOf(selection: { readonly instanceId: string; readonly model: string }, label?: string, provider?: string): ModelRef {
@@ -44,8 +55,8 @@ export function threadHeader(projection: OrchestrationV2ThreadProjection, stream
     runStartedAt: liveRun?.startedAt ? DateTime.toEpochMillis(liveRun.startedAt) : null,
     breadcrumb: breadcrumb(shell, thread.id),
     hasEarlier: stream.historyCursor !== null,
-    pullRequest: null,
-    queued: [],
+    pullRequest: threadPullRequestView(thread),
+    queued: queuedMessages(projection),
     readOnly: thread.lineage.relationshipToParent === "subagent" && thread.creationSource === "provider",
   };
 }

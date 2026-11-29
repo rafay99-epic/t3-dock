@@ -96,6 +96,41 @@
         "command": "t3Dock.copyDiagnostics",
         "title": "Copy Diagnostics",
         "category": "T3"
+      },
+      {
+        "command": "t3Dock.switchThread",
+        "title": "Switch Thread",
+        "category": "T3"
+      },
+      {
+        "command": "t3Dock.openThreadDiff",
+        "title": "Open Thread Diff",
+        "category": "T3"
+      },
+      {
+        "command": "t3Dock.runInTerminal",
+        "title": "Run Command in Terminal",
+        "category": "T3"
+      },
+      {
+        "command": "t3Dock.showPanel",
+        "title": "Show Panel",
+        "category": "T3"
+      },
+      {
+        "command": "t3Dock.keepHunk",
+        "title": "Keep Agent Change",
+        "category": "T3"
+      },
+      {
+        "command": "t3Dock.undoHunk",
+        "title": "Undo Agent Change",
+        "category": "T3"
+      },
+      {
+        "command": "t3Dock.keepAllHunks",
+        "title": "Keep All Agent Changes",
+        "category": "T3"
       }
     ],
     "menus": {
@@ -103,6 +138,18 @@
         {
           "command": "t3Dock.openThread",
           "when": "false"
+        },
+        {
+          "command": "t3Dock.keepHunk",
+          "when": "t3dock.reviewing"
+        },
+        {
+          "command": "t3Dock.undoHunk",
+          "when": "t3dock.reviewing"
+        },
+        {
+          "command": "t3Dock.keepAllHunks",
+          "when": "t3dock.reviewing"
         }
       ]
     },
@@ -135,20 +182,53 @@
           "type": "boolean",
           "default": false,
           "description": "Developer aids in the panel: the raw turn item behind any row, the patch log."
+        },
+        "t3Dock.inlineReview": {
+          "type": "boolean",
+          "default": true,
+          "description": "When a T3 turn edits files in this workspace, mark its changes in open editors with Keep and Undo above each one."
+        },
+        "t3Dock.notifyRunFinished": {
+          "type": "boolean",
+          "default": true,
+          "description": "Notify when a thread you opened finishes while the window is in the background."
         }
       }
-    }
+    },
+    "keybindings": [
+      {
+        "command": "t3Dock.showPanel",
+        "key": "ctrl+alt+l",
+        "mac": "cmd+alt+l"
+      },
+      {
+        "command": "t3Dock.switchThread",
+        "key": "ctrl+alt+j",
+        "mac": "cmd+alt+j"
+      },
+      {
+        "command": "t3Dock.keepHunk",
+        "key": "ctrl+alt+y",
+        "mac": "cmd+alt+y",
+        "when": "editorTextFocus && t3dock.reviewing"
+      },
+      {
+        "command": "t3Dock.undoHunk",
+        "key": "ctrl+alt+n",
+        "mac": "cmd+alt+n",
+        "when": "editorTextFocus && t3dock.reviewing"
+      }
+    ]
   },
   "scripts": {
     "build": "node scripts/build.mjs",
-    "watch": "node scripts/build.mjs --watch",
     "dev": "node scripts/build.mjs --watch",
     "typecheck": "tsgo -p . && tsgo -p webview && tsgo -p eslint",
     "test": "node --test test/*.test.ts test/replay/*.test.ts eslint/rules/*.test.ts",
     "lint": "eslint . && node scripts/check-css.mjs",
-    "doctor": "node scripts/check-doctor.mjs",
-    "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm doctor",
-    "package": "pnpm build && vsce package --no-dependencies --skip-license --allow-missing-repository -o t3-dock.vsix"
+    "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm run react-doctor",
+    "package": "pnpm build && vsce package --no-dependencies --skip-license --allow-missing-repository -o t3-dock.vsix",
+    "react-doctor": "node scripts/check-doctor.mjs"
   },
   "dependencies": {
     "@t3tools/client-runtime": "link:vendor/t3/packages/client-runtime",

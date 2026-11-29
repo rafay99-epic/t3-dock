@@ -3,9 +3,11 @@
 // dispatched from here.
 import * as Effect from "effect/Effect";
 import * as SubscriptionRef from "effect/SubscriptionRef";
+import path from "node:path";
 import * as vscode from "vscode";
 import { CommandId, RuntimeRequestId, ThreadId } from "@t3tools/contracts";
 import { Connection } from "../t3/connection.ts";
+import { Shell } from "../t3/shell.ts";
 import { Threads } from "../t3/threads.ts";
 import type { HostToPanel, PanelIntent } from "./protocol.ts";
 import { agentsIntent } from "./handlers/agents.ts";
@@ -30,6 +32,7 @@ export function handleIntent(intent: PanelIntent, ctx: PanelContext) {
   return Effect.gen(function* () {
     const connection = yield* Connection;
     const threads = yield* Threads;
+    const shell = yield* Shell;
     switch (intent.type) {
       case "ready":
         return;
@@ -48,8 +51,14 @@ export function handleIntent(intent: PanelIntent, ctx: PanelContext) {
         return yield* threads.loadOlder(yield* currentThread(ctx));
       case "openFile": {
         const line = Math.max(0, (intent.line ?? 1) - 1);
+        // Agents mostly write paths relative to the thread's folder (worktree or project root).
+        const threadId = yield* SubscriptionRef.get(ctx.openThread);
+        const state = yield* SubscriptionRef.get(shell.state);
+        const thread = threadId ? state.threads.get(threadId) : undefined;
+        const root = thread ? (thread.worktreePath ?? state.projects.get(thread.projectId)?.workspaceRoot ?? null) : null;
+        const file = path.isAbsolute(intent.path) || root === null ? intent.path : path.join(root, intent.path);
         yield* Effect.promise(() =>
-          Promise.resolve(vscode.window.showTextDocument(vscode.Uri.file(intent.path), { preview: true, selection: new vscode.Range(line, 0, line, 0) })),
+          Promise.resolve(vscode.window.showTextDocument(vscode.Uri.file(file), { preview: true, selection: new vscode.Range(line, 0, line, 0) })),
         );
         return;
       }

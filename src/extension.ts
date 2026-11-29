@@ -14,8 +14,7 @@ import { runStateOf } from "./state/shell.ts";
 import { Connection } from "./t3/connection.ts";
 import { exchangePairingCode, fetchServerVersion } from "./t3/http.ts";
 import { TokenStore } from "./t3/tokens.ts";
-import { ApprovalNotifier } from "./views/approvals.ts";
-import { StatusBar } from "./views/statusBar.ts";
+import { registerEditor } from "./editor/commands.ts";
 
 declare const __CONTRACTS_VERSION__: string;
 const CONTRACTS_VERSION = typeof __CONTRACTS_VERSION__ === "string" ? __CONTRACTS_VERSION__ : "dev";
@@ -26,12 +25,10 @@ export function activate(ctx: vscode.ExtensionContext): void {
   const runtime = makeRuntime(ctx.secrets, sink);
   const session = new Session(runtime);
   const panel = new PanelProvider(runtime, ctx.extensionUri);
-  const statusBar = new StatusBar(session);
   const reveal = (threadId: string) => {
     panel.openThread(threadId);
     void vscode.commands.executeCommand(isCursor ? "t3dock.panel.focus" : "t3dock.panelRight.focus");
   };
-  const notifier = new ApprovalNotifier(session, () => false, reveal);
   // Cursor keeps the right sidebar for its agent: there the panel lives in the activity bar.
   const isCursor = /cursor/i.test(vscode.env.appName);
   void vscode.commands.executeCommand("setContext", "t3dock.cursor", isCursor);
@@ -64,8 +61,7 @@ export function activate(ctx: vscode.ExtensionContext): void {
   ctx.subscriptions.push(
     channel,
     session,
-    statusBar,
-    notifier,
+    registerEditor({ runtime, session, panel, reveal }),
     {
       dispose: () => {
         follow?.dispose();

@@ -1,6 +1,7 @@
 // One project's thread rows for the panel: listed threads only (child threads live inside their
 // parent, like T3), newest activity first, split into Active / Snoozed / Settled. Pure; tested.
 import * as DateTime from "effect/DateTime";
+import { threadPullRequestView } from "../editor/pullRequests.ts";
 import type { ThreadRowView } from "../panel/protocol.ts";
 import { isListedThread, runStateOf, type ShellState, type ThreadShell } from "../state/shell.ts";
 
@@ -9,7 +10,8 @@ const ms = (value: DateTime.DateTime | null | undefined) => (value ? DateTime.to
 function attention(thread: ThreadShell): string | null {
   const request = thread.pendingRuntimeRequest;
   if (request === null) return null;
-  return request.kind === "user_input" ? "question" : "approval";
+  // userOnly: secret and link cards, which only the user can answer.
+  return request.userOnly ? "key needed" : request.kind === "user_input" ? "question" : "approval";
 }
 
 /** Running children (subagents, delegated threads) of each parent, for the row's agent count. */
@@ -39,7 +41,7 @@ export function threadRows(shell: ShellState, projectId: string, nowMs: number):
       shelf: snoozed ? "snoozed" : thread.settledOverride === "settled" ? "settled" : "active",
       branch: thread.branch ?? null,
       liveAgents: children.get(thread.id) ?? 0,
-      pullRequest: null,
+      pullRequest: threadPullRequestView(thread),
     });
   }
   return rows.sort((a, b) => b.updatedAt - a.updatedAt);

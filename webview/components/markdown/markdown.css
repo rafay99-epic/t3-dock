@@ -1,0 +1,14 @@
+/* Markdown extras: code blocks with a copy bar, file links. Base markdown styles live in panel.css. */
+.markdown .codeblock { margin: 0.5em 0; border-radius: var(--radius); background: var(--vscode-textCodeBlock-background); overflow: hidden; }
+.markdown .codeblock pre { margin: 0; border-radius: 0; padding: 4px 10px 8px; }
+.markdown .codeblock-bar { display: flex; align-items: center; justify-content: space-between; padding: 2px 4px 0 10px; min-height: 22px; }
+.markdown .codeblock-lang { font-size: 11px; color: var(--vscode-descriptionForeground); }
+.markdown .codeblock-bar button.icon { opacity: 0; }
+.markdown .codeblock:hover .codeblock-bar button.icon, .markdown .codeblock-bar button.icon:focus-visible { opacity: 1; }
+.markdown .file-link, .markdown .file-anchor { color: var(--vscode-textLink-foreground); font: inherit; text-align: left; }
+.markdown .file-link code { color: inherit; }
+.markdown .file-link:hover, .markdown .file-anchor:hover { text-decoration: underline; }
+.markdown input[type="checkbox"] { margin: 0 4px 0 0; vertical-align: middle; }
+.markdown li:has(> input[type="checkbox"]) { list-style: none; margin-left: -1.2em; }
+.markdown hr { border: 0; border-top: 1px solid var(--vscode-panel-border, var(--vscode-widget-border)); margin: 0.8em 0; }
+.markdown img { max-width: 100%; }

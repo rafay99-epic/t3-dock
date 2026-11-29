@@ -80,7 +80,26 @@ export async function openPatch(
       return [right, left, right] as const;
     }),
   );
-  const title = `${input.title} (${patches.length} files)`;
+  await showChanges(`${input.title} (${patches.length} files)`, entries);
+}
+
+/** Opens several patches (a thread folder plus other tracked repositories) as one multi-file diff. */
+export async function openPatchSources(docs: DiffDocuments, title: string, sources: readonly { readonly patch: string; readonly root: string | null }[]): Promise<void> {
+  const files = sources.flatMap((s) => parseUnifiedDiff(s.patch).map((patch) => ({ patch, root: s.root })));
+  if (!files.length) {
+    void vscode.window.showInformationMessage("No changes recorded for this thread yet.");
+    return;
+  }
+  const entries = await Promise.all(
+    files.map(async ({ patch, root }) => {
+      const [left, right] = await sides(docs, root, patch);
+      return [right, left, right] as const;
+    }),
+  );
+  await showChanges(`${title} (${files.length} files)`, entries);
+}
+
+async function showChanges(title: string, entries: readonly (readonly [vscode.Uri, vscode.Uri, vscode.Uri])[]): Promise<void> {
   try {
     await vscode.commands.executeCommand("vscode.changes", title, entries);
   } catch {

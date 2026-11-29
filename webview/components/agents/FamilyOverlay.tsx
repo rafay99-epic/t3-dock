@@ -1,0 +1,172 @@
+// The Agents overlay: the open thread's whole family (orchestrator, delegated threads, subagents, forks
+// and side chats) with status, click to open; plus the thread's agent actions: hand off to another
+// model, fork, side chat, and merge back from a side chat.
+import { useEffect, useRef, useState } from "react";
+import type { FamilyMemberView, ThreadHeaderView } from "../../../src/panel/protocol.ts";
+import { send } from "../../bridge.ts";
+import { useStore } from "../../store.ts";
+import { STATUS_ICON, byProvider, describeModel, elapsed, isLive, modelKey, useNow } from "./agentFormat.ts";
+
+const ROLE: Record<FamilyMemberView["role"], string> = {
+  orchestrator: "Orchestrator",
+  delegated: "Delegated",
+  subagent: "Subagent",
+  fork: "Fork",
+  sideChat: "Side chat",
+};
+
+export function FamilyOverlay({ header, members, onClose, onRefresh }: { header: ThreadHeaderView; members: readonly FamilyMemberView[] | null; onClose: () => void; onRefresh: () => void }) {
+  const close = useRef<HTMLButtonElement>(null);
+  const [handOff, setHandOff] = useState(false);
+  const now = useNow(members?.some((m) => isLive(m.status)) ?? false);
+  const sideChat = members?.find((m) => m.current)?.role === "sideChat";
+
+  useEffect(() => {
+    close.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  const act = (intent: Parameters<typeof send>[0]) => {
+    send(intent);
+    onClose();
+  };
+
+  return (
+    <div className="family-overlay" role="dialog" aria-modal="true" aria-label="Agents">
+      <header className="bar">
+        <h1>Agents</h1>
+        <button type="button" className="icon" aria-label="Refresh" title="Refresh" onClick={onRefresh}>
+          <i className="codicon codicon-refresh" />
+        </button>
+        <button ref={close} type="button" className="icon" aria-label="Close" title="Close" onClick={onClose}>
+          <i className="codicon codicon-close" />
+        </button>
+      </header>
+      {members === null ? (
+        <p className="family-note">Loading the family...</p>
+      ) : (
+        <ul className="family-list">
+          {members.map((member) => (
+            <FamilyRow key={member.id} member={member} now={now} onOpen={() => act({ type: "openThread", threadId: member.id })} />
+          ))}
+        </ul>
+      )}
+      {header.readOnly ? null : (
+        <div className="family-actions">
+          {handOff ? (
+            <HandOffForm header={header} onDone={onClose} onCancel={() => setHandOff(false)} />
+          ) : (
+            <>
+              <button type="button" className="family-action" onClick={() => setHandOff(true)}>
+                <i className="codicon codicon-send" aria-hidden /> Hand off to another model
+              </button>
+              <button type="button" className="family-action" title="A new thread from this point; the original stays as it is" onClick={() => act({ type: "forkThread", sideChat: false })}>
+                <i className="codicon codicon-repo-forked" aria-hidden /> Fork from here
+              </button>
+              <button type="button" className="family-action" title="Ask a side question, then merge back what's useful" onClick={() => act({ type: "forkThread", sideChat: true })}>
+                <i className="codicon codicon-comment-discussion" aria-hidden /> Side chat
+              </button>
+              {sideChat ? (
+                <button type="button" className="family-action" title="Bring this side chat into the thread it came from" onClick={() => act({ type: "mergeBack" })}>
+                  <i className="codicon codicon-git-merge" aria-hidden /> Merge back
+                </button>
+              ) : null}
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function FamilyRow({ member, now, onOpen }: { member: FamilyMemberView; now: number; onOpen: () => void }) {
+  const catalog = useStore((s) => s.models);
+  const model = describeModel(member.model, catalog);
+  const status = STATUS_ICON[member.status];
+  const time = elapsed(member.status, member.startedAt, member.completedAt, now);
+  return (
+    <li>
+      <button
+        type="button"
+        className={`family-row${member.current ? " current" : ""}`}
+        data-status={member.status}
+        style={{ paddingLeft: 8 + member.depth * 14 }}
+        aria-current={member.current ? "true" : undefined}
+        disabled={member.current}
+        onClick={onOpen}
+      >
+        <i className={`codicon codicon-${status.icon}`} aria-label={status.label} title={status.label} />
+        <span className="family-main">
+          <span className="family-title">{member.title}</span>
+          <span className="family-meta">{[ROLE[member.role], model?.name].filter(Boolean).join(" · ")}</span>
+        </span>
+        {time ? <span className="family-time">{time}</span> : null}
+      </button>
+    </li>
+  );
+}
+
+/** "Hand off to another model": a task and a model; the host sends delegated_task.request on the open thread's run. */
+function HandOffForm({ header, onDone, onCancel }: { header: ThreadHeaderView; onDone: () => void; onCancel: () => void }) {
+  const catalog = useStore((s) => s.models);
+  const others = catalog.filter((m) => !(m.instanceId === header.model?.instanceId && m.model === header.model.model));
+  const [task, setTask] = useState("");
+  const [choice, setChoice] = useState(() => {
+    const first = others[0] ?? catalog[0];
+    return first ? modelKey(first) : "";
+  });
+  const [instanceId = "", model = ""] = choice.split("\u0000");
+  const ready = task.trim().length > 0 && instanceId !== "" && model !== "";
+  const submit = () => {
+    if (!ready) return;
+    send({ type: "delegateTask", task: task.trim(), model: { instanceId, model } });
+    onDone();
+  };
+  return (
+    <form
+      className="handoff"
+      onSubmit={(e) => {
+        e.preventDefault();
+        submit();
+      }}
+    >
+      <textarea
+        className="handoff-task"
+        placeholder="What should the other model do?"
+        rows={3}
+        value={task}
+        onChange={(e) => setTask(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) submit();
+        }}
+      />
+      {catalog.length === 0 ? (
+        <p className="family-note">No models from the server yet.</p>
+      ) : (
+        <select className="handoff-model" aria-label="Model" value={choice} onChange={(e) => setChoice(e.target.value)}>
+          {[...byProvider(catalog)].map(([provider, options]) => (
+            <optgroup key={provider} label={provider}>
+              {options.map((m) => (
+                <option key={modelKey(m)} value={modelKey(m)}>
+                  {m.label}
+                </option>
+              ))}
+            </optgroup>
+          ))}
+        </select>
+      )}
+      <div className="handoff-buttons">
+        <button type="button" className="link" onClick={onCancel}>
+          Cancel
+        </button>
+        <button type="submit" className="primary" disabled={!ready}>
+          Hand off
+        </button>
+      </div>
+    </form>
+  );
+}

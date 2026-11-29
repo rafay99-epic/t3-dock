@@ -72,7 +72,7 @@ Checks: `node scripts/build.mjs --dev --out=/tmp/<you>`, then
 
 - [x] 0 Reset and foundations: drop T3 web port, Effect services, logger, errors, tsgo projects. (ESLint + custom rules, `pnpm check`, F5 config: Tooling.)
 - [x] 1 Panel and threads: project match, thread list, open thread, streaming markdown, Load earlier turns. (Add project dispatch: Agents.)
-- [ ] 2 Transcript: work groups (auto-collapse), commands + output, edits -> native diff, reasoning, approvals, questions, plans, dividers, turn summary.
+- [x] 2 Transcript: work groups (auto-collapse), commands + output, edits -> native diff, reasoning, approvals, questions, plans, dividers, turn summary.
 - [ ] 3 Composer: send/steer/queue/stop, model + effort (switch across providers via provider.switch), modes, images, context chips, @thread, $skills, secret requests.
 - [ ] 4 Agents: cards + groups, drill-down, family tree, council, several-models send, delegate (delegated_task.request), fork, side chat, merge back.
 - [ ] 5 Editor glue: PR chips + watching, inline Keep/Undo, follow mode, run in terminal, Simple Browser, keybindings, palette.

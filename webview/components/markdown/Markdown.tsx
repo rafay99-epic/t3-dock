@@ -1,0 +1,99 @@
+// Assistant markdown: GitHub-flavored (tables, task lists), code blocks in the editor's code colors with
+// a copy button, and file paths (links or inline code) that open in the editor.
+import { Children, isValidElement, memo, type ReactNode } from "react";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+import { send } from "../../bridge.ts";
+
+/**
+ * "/abs/file.ts", "src/file.ts:12", "file:///abs/file.ts#L12" -> path and line; null for other targets.
+ * Relative paths are resolved by the host against the thread's folder (worktree or project root).
+ */
+export function fileTarget(raw: string): { path: string; line?: number } | null {
+  let text = raw.trim();
+  if (text.startsWith("file://")) text = decodeURIComponent(text.slice("file://".length));
+  if (/\s/.test(text) || /^[a-z][\w+.-]*:\/\//i.test(text)) return null;
+  const absolute = text.startsWith("/") || /^[A-Za-z]:[\\/]/.test(text);
+  // A relative target must look like a file path: segments of path characters ending in an extension.
+  if (!absolute && !/^(?:\.{1,2}\/)?[\w@.-]+(?:\/[\w@.-]+)*\.[A-Za-z]\w*(?:(?::\d+){1,2}|#L\d+(?:-L?\d+)?)?$/.test(text)) return null;
+  const match = /^(.*?)(?:#L(\d+)(?:-L?\d+)?|:(\d+)(?::\d+)?)?$/.exec(text);
+  const path = match?.[1] ?? text;
+  const line = Number(match?.[2] ?? match?.[3] ?? Number.NaN);
+  if (!/\.[\w]+$|\/[\w.-]+$/.test(path)) return null;
+  return Number.isFinite(line) ? { path, line } : { path };
+}
+
+const openFile = (target: { path: string; line?: number }) => send({ type: "openFile", ...target });
+
+/** Plain text of rendered children (for copying a code block). */
+function textOf(node: ReactNode): string {
+  if (typeof node === "string" || typeof node === "number") return String(node);
+  if (Array.isArray(node)) return node.map(textOf).join("");
+  if (isValidElement<{ children?: ReactNode }>(node)) return textOf(node.props.children);
+  return "";
+}
+
+function CodeBlock({ children }: { children?: ReactNode }) {
+  const child = Children.toArray(children)[0];
+  const className = isValidElement<{ className?: string }>(child) ? (child.props.className ?? "") : "";
+  const language = /language-([\w-]+)/.exec(className)?.[1] ?? null;
+  const text = textOf(children).replace(/\n$/, "");
+  return (
+    <div className="codeblock">
+      <div className="codeblock-bar">
+        <span className="codeblock-lang">{language ?? ""}</span>
+        <button type="button" className="icon" title="Copy" aria-label="Copy code" onClick={() => send({ type: "copy", text })}>
+          <i className="codicon codicon-copy" />
+        </button>
+      </div>
+      <pre>{children}</pre>
+    </div>
+  );
+}
+
+// Props typed here (not inferred from react-markdown) so every element override is checked as ours.
+type Props = { readonly children?: ReactNode };
+
+const components = {
+  pre: ({ children }: Props) => <CodeBlock>{children}</CodeBlock>,
+  code: ({ className, children }: Props & { readonly className?: string | undefined }) => {
+    const text = textOf(children);
+    const target = className ? null : fileTarget(text);
+    if (!target) return <code className={className}>{children}</code>;
+    return (
+      <button type="button" className="file-link" title={`Open ${target.path}`} onClick={() => openFile(target)}>
+        <code>{children}</code>
+      </button>
+    );
+  },
+  a: ({ href, children }: Props & { readonly href?: string | undefined }) => {
+    const target = href ? fileTarget(href) : null;
+    if (target) {
+      return (
+        <button type="button" className="file-anchor" title={`Open ${target.path}`} onClick={() => openFile(target)}>
+          {children}
+        </button>
+      );
+    }
+    return (
+      <a href={href} title={href}>
+        {children}
+      </a>
+    );
+  },
+  // Remote images would be blocked by the panel's CSP; show their alt text as a link instead.
+  img: ({ src, alt }: { readonly src?: unknown; readonly alt?: string | undefined }) => (typeof src === "string" ? <a href={src}>{alt || src}</a> : <span>{alt}</span>),
+} as const;
+
+const plugins = [remarkGfm];
+
+/** Markdown in the editor's look. Memoized: re-renders only when the text changes. */
+export const Markdown = memo(function Markdown({ text, className }: { text: string; className?: string }) {
+  return (
+    <div className={className ? `markdown ${className}` : "markdown"}>
+      <ReactMarkdown remarkPlugins={plugins} components={components}>
+        {text}
+      </ReactMarkdown>
+    </div>
+  );
+});

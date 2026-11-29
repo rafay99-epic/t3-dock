@@ -1,0 +1,115 @@
+/* Agents: cards and groups in the transcript, the Agents header button and family overlay, hand-off
+   form, turn actions, several-models picker. Theme variables only; no animations. */
+
+/* Cards */
+.agents-group { display: flex; flex-direction: column; gap: 2px; }
+.agents-head { display: flex; align-items: center; gap: 6px; padding: 2px 4px; border-radius: 4px; text-align: left; min-height: 24px; }
+.agents-head:hover { background: var(--hover); }
+.agents-head > .codicon { color: var(--muted); }
+.agents-noun { font-weight: 600; white-space: nowrap; }
+.agents-summary { color: var(--muted); font-size: 12px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.agents-summary.live { color: var(--running); }
+.agents-cards { display: flex; flex-direction: column; gap: 4px; padding-left: 18px; }
+
+.agent-monos { display: inline-flex; }
+.agent-monos .agent-mono + .agent-mono { margin-left: -5px; }
+.agent-mono {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 4px;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--vscode-badge-foreground, var(--fg));
+  background: var(--vscode-badge-background, rgba(128, 128, 128, 0.35));
+  border: 1px solid var(--vscode-sideBar-background, transparent);
+}
+
+.agent-card { display: flex; align-items: flex-start; border: 1px solid var(--border); border-radius: var(--radius); }
+.agent-card[data-status="running"] { border-color: color-mix(in srgb, var(--running) 45%, var(--border)); }
+.agent-card[data-status="waiting"] { border-color: color-mix(in srgb, var(--attention) 55%, var(--border)); }
+.agent-card[data-status="failed"] { border-color: color-mix(in srgb, var(--failed) 55%, var(--border)); }
+.agent-open { flex: 1; min-width: 0; display: flex; align-items: flex-start; gap: 8px; padding: 6px 8px; text-align: left; border-radius: var(--radius); }
+button.agent-open:hover { background: var(--hover); }
+.agent-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.agent-top { display: flex; align-items: baseline; gap: 6px; }
+.agent-title { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.agent-time { color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.agent-meta { display: flex; align-items: center; gap: 4px; color: var(--muted); font-size: 11px; min-width: 0; }
+.agent-meta > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.agent-meta .codicon { font-size: 12px; }
+.agent-findings { margin-left: auto; color: var(--fg); flex: none; }
+.agent-line { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.agent-go { color: var(--muted); align-self: center; }
+.agent-stop { align-self: center; margin-right: 4px; }
+.agent-stop:hover { color: var(--failed); }
+
+[data-status="running"] .agent-meta .codicon,
+.family-row[data-status="running"] > .codicon { color: var(--running); }
+[data-status="waiting"] .agent-meta .codicon,
+.family-row[data-status="waiting"] > .codicon { color: var(--attention); }
+[data-status="done"] .agent-meta .codicon,
+.family-row[data-status="done"] > .codicon { color: var(--success); }
+[data-status="failed"] .agent-meta .codicon,
+[data-status="failed"] .agent-line,
+.family-row[data-status="failed"] > .codicon { color: var(--failed); }
+
+/* Header button */
+.agents-button { width: auto; min-width: 22px; padding: 0 3px; gap: 2px; display: inline-flex; align-items: center; }
+.agents-button.live { color: var(--running); }
+.agents-count { font-size: 11px; font-variant-numeric: tabular-nums; }
+
+/* Family overlay */
+.family-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  background: var(--vscode-sideBar-background, var(--vscode-editor-background));
+}
+.family-list { list-style: none; margin: 0; padding: 4px; overflow-y: auto; flex: 1; min-height: 0; }
+.family-row { width: 100%; display: flex; align-items: center; gap: 6px; padding: 3px 8px; border-radius: 4px; text-align: left; min-height: 34px; }
+.family-row:hover:not(:disabled) { background: var(--hover); }
+.family-row:disabled { cursor: default; }
+.family-row.current { background: var(--active); color: var(--active-fg); }
+.family-row > .codicon { flex: none; color: var(--muted); }
+.family-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.family-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.family-meta { color: var(--muted); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.family-row.current .family-meta { color: inherit; opacity: 0.8; }
+.family-time { color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.family-note { margin: 0; padding: 12px; color: var(--muted); }
+.family-actions { flex: none; display: flex; flex-direction: column; padding: 6px 4px 8px; border-top: 1px solid var(--border); }
+.family-action { display: flex; align-items: center; gap: 8px; padding: 4px 8px; border-radius: 4px; text-align: left; }
+.family-action:hover { background: var(--hover); }
+.family-action .codicon { color: var(--muted); }
+
+/* Hand-off form */
+.handoff { display: flex; flex-direction: column; gap: 6px; padding: 4px 8px; }
+.handoff-task, .handoff-model {
+  width: 100%;
+  font: inherit;
+  color: var(--input-fg);
+  background: var(--input-bg);
+  border: 1px solid var(--input-border);
+  border-radius: 2px;
+  padding: 4px 6px;
+}
+.handoff-task { resize: vertical; min-height: 54px; }
+.handoff-task:focus, .handoff-model:focus { outline: 1px solid var(--focus); outline-offset: -1px; }
+.handoff-buttons { display: flex; justify-content: flex-end; align-items: center; gap: 12px; }
+.handoff button.primary:disabled { opacity: 0.5; cursor: default; }
+
+/* Turn actions */
+.turn-actions { display: inline-flex; gap: 2px; }
+
+/* Several models */
+.several-models { border: 1px solid var(--border); border-radius: var(--radius); margin: 0; padding: 4px 8px 6px; display: flex; flex-direction: column; gap: 2px; }
+.several-models legend { padding: 0 4px; font-size: 11px; color: var(--muted); }
+.several-group { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; }
+.several-provider { width: 100%; font-size: 11px; color: var(--muted); }
+.several-option { display: inline-flex; align-items: center; gap: 4px; }

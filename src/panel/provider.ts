@@ -35,6 +35,22 @@ export class PanelProvider implements vscode.WebviewViewProvider {
   /** Each live panel's open-thread ref, so editor commands (notifications, palette) can open threads. */
   private readonly openRefs = new Set<SubscriptionRef.SubscriptionRef<string | null>>();
   private pendingOpen: string | null = null;
+  private readonly openEmitter = new vscode.EventEmitter<string | null>();
+  private readonly shown = new Map<vscode.WebviewView, string | null>();
+  /** Fires with the thread a panel shows (null when back on the thread list). */
+  readonly onDidChangeOpenThread = this.openEmitter.event;
+
+  /** The thread a visible panel shows, else any panel's, else null. */
+  openThreadId(): string | null {
+    for (const [view, id] of this.shown) if (view.visible && id !== null) return id;
+    return [...this.shown.values()].find((id) => id !== null) ?? null;
+  }
+
+  /** True when a visible panel shows this thread, so a notification would be noise. */
+  isShowing(threadId: string): boolean {
+    for (const [view, id] of this.shown) if (view.visible && id === threadId) return true;
+    return false;
+  }
 
   constructor(runtime: T3Runtime, extensionUri: vscode.Uri) {
     this.runtime = runtime;
@@ -78,6 +94,21 @@ export class PanelProvider implements vscode.WebviewViewProvider {
       const openThread = yield* SubscriptionRef.make<string | null>(this.pendingOpen);
       this.pendingOpen = null;
       this.openRefs.add(openThread);
+      yield* Effect.addFinalizer(() =>
+        Effect.sync(() => {
+          this.shown.delete(view);
+        }),
+      );
+      yield* SubscriptionRef.changes(openThread).pipe(
+        Stream.changes,
+        Stream.runForEach((id) =>
+          Effect.sync(() => {
+            this.shown.set(view, id);
+            this.openEmitter.fire(id);
+          }),
+        ),
+        Effect.forkScoped,
+      );
       yield* Effect.addFinalizer(() => Effect.sync(() => this.openRefs.delete(openThread)));
       const workspace = yield* SubscriptionRef.make(folders());
       const folderListener = vscode.workspace.onDidChangeWorkspaceFolders(() => Effect.runSync(SubscriptionRef.set(workspace, folders())));
@@ -134,14 +165,15 @@ export class PanelProvider implements vscode.WebviewViewProvider {
                   const render = (current: ThreadStreamState) => {
                     const projection = current.projection;
                     if (projection === null) return;
-                    const header = threadHeader(projection, current, Effect.runSync(SubscriptionRef.get(shell.state)));
+                    const shellNow = Effect.runSync(SubscriptionRef.get(shell.state));
+                    const header = threadHeader(projection, current, shellNow);
                     const headerJson = JSON.stringify(header);
                     if (headerJson !== lastHeader) {
                       lastHeader = headerJson;
                       void view.webview.postMessage({ type: "thread", header } satisfies HostToPanel);
                       snapshot = emptyRowsSnapshot;
                     }
-                    const { patch, next } = diffRows(snapshot, transcriptRows(projection));
+                    const { patch, next } = diffRows(snapshot, transcriptRows(projection, { shell: shellNow }));
                     snapshot = next;
                     if (!isEmptyPatch(patch)) void view.webview.postMessage({ type: "rows", threadId, patch } satisfies HostToPanel);
                   };
