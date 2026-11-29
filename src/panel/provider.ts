@@ -81,7 +81,11 @@ export class PanelProvider implements vscode.WebviewViewProvider {
       yield* Effect.addFinalizer(() => Effect.sync(() => this.openRefs.delete(openThread)));
       const workspace = yield* SubscriptionRef.make(folders());
       const folderListener = vscode.workspace.onDidChangeWorkspaceFolders(() => Effect.runSync(SubscriptionRef.set(workspace, folders())));
-      yield* Effect.addFinalizer(() => Effect.sync(() => folderListener.dispose()));
+      yield* Effect.addFinalizer(() =>
+        Effect.sync(() => {
+          folderListener.dispose();
+        }),
+      );
 
       yield* post({ type: "devtools", enabled: config.devtools() });
 

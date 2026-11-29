@@ -66,7 +66,11 @@ export function activate(ctx: vscode.ExtensionContext): void {
     session,
     statusBar,
     notifier,
-    { dispose: () => follow?.dispose() },
+    {
+      dispose: () => {
+        follow?.dispose();
+      },
+    },
     { dispose: () => void runtime.dispose() },
     vscode.window.registerWebviewViewProvider("t3dock.panel", panel, { webviewOptions: { retainContextWhenHidden: true } }),
     vscode.window.registerWebviewViewProvider("t3dock.panelRight", panel, { webviewOptions: { retainContextWhenHidden: true } }),
@@ -137,7 +141,7 @@ export function activate(ctx: vscode.ExtensionContext): void {
     command("t3Dock.copyDiagnostics", async () => {
       const server = await runtime.runPromise(fetchServerVersion(config.serverUrl()).pipe(Effect.orElseSucceed(() => null)));
       const lines = [
-        `T3 Dock ${String(ctx.extension.packageJSON.version)} (${vscode.env.appName} ${vscode.version})`,
+        `T3 Dock ${extensionVersion(ctx)} (${vscode.env.appName} ${vscode.version})`,
         `Server ${config.serverUrl()}: ${server ?? "unreachable"}; vendored ${CONTRACTS_VERSION}`,
         `Connection: ${JSON.stringify(session.connectionState)}`,
         `Threads: ${session.shell.threads.size}, projects: ${session.shell.projects.size}`,
@@ -147,6 +151,12 @@ export function activate(ctx: vscode.ExtensionContext): void {
       void vscode.window.showInformationMessage("T3 Dock diagnostics copied.");
     }),
   );
+}
+
+/** The extension's version from its manifest (typed as any by vscode). */
+function extensionVersion(ctx: vscode.ExtensionContext): string {
+  const manifest: unknown = ctx.extension.packageJSON;
+  return typeof manifest === "object" && manifest !== null && "version" in manifest && typeof manifest.version === "string" ? manifest.version : "unknown";
 }
 
 export function deactivate(): void {}

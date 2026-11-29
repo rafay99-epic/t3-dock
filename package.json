@@ -142,8 +142,12 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "watch": "node scripts/build.mjs --watch",
-    "typecheck": "tsgo -p . && tsgo -p webview",
-    "test": "node --test test/*.test.ts",
+    "dev": "node scripts/build.mjs --watch",
+    "typecheck": "tsgo -p . && tsgo -p webview && tsgo -p eslint",
+    "test": "node --test test/*.test.ts test/replay/*.test.ts eslint/rules/*.test.ts",
+    "lint": "eslint . && node scripts/check-css.mjs",
+    "doctor": "node scripts/check-doctor.mjs",
+    "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm doctor",
     "package": "pnpm build && vsce package --no-dependencies --skip-license --allow-missing-repository -o t3-dock.vsix"
   },
   "dependencies": {
@@ -171,10 +175,16 @@
     "@types/react": "~19.3.3",
     "@types/react-dom": "~19.3.0",
     "@types/vscode": "~1.90.0",
+    "@typescript-eslint/rule-tester": "8.72.2",
+    "@typescript-eslint/utils": "8.72.2",
     "@typescript/native-preview": "7.0.0-dev.20260707.2",
     "@vscode/codicons": "0.0.46-24",
     "@vscode/vsce": "^3.2.0",
     "esbuild": "0.24.2",
-    "typescript": "^5.7.0"
+    "eslint": "10.15.0",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "react-doctor": "0.9.23",
+    "typescript": "^5.7.0",
+    "typescript-eslint": "8.72.2"
   }
 }

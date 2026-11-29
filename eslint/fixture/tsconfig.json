@@ -1,0 +1,15 @@
+{
+  // Type-aware rule tests lint their code as file.ts / react.tsx in this folder.
+  "compilerOptions": {
+    "target": "ES2023",
+    "lib": ["ES2023", "DOM"],
+    "module": "Preserve",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "types": []
+  },
+  "include": ["file.ts", "react.tsx"]
+}

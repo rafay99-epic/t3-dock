@@ -1,0 +1,5 @@
+{
+  // eslint.config.mjs imports our rules as TypeScript (eslint/plugin.ts), which needs Node 22.18+ type
+  // stripping. Run the ESLint extension on the system Node rather than the editor's bundled one.
+  "eslint.runtime": "node"
+}

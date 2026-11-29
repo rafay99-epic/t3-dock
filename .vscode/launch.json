@@ -1,0 +1,28 @@
+{
+  // F5: build once, keep the watch build running, and launch an Extension Development Host.
+  // Bundles carry inline source maps in dev builds, so breakpoints in src/ bind. The panel's code
+  // runs in the webview: debug it with "Developer: Open Webview Developer Tools" in the dev host.
+  // Started from Cursor, this launches Cursor's host, which shows the Cursor placement (left sidebar).
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Run Extension",
+      "type": "extensionHost",
+      "request": "launch",
+      "args": ["--extensionDevelopmentPath=${workspaceFolder}"],
+      "outFiles": ["${workspaceFolder}/out/**/*.cjs"],
+      "sourceMaps": true,
+      "preLaunchTask": "watch"
+    },
+    {
+      // A throwaway profile with no other extensions: first-run and pairing flows, no interference.
+      "name": "Run Extension (fresh profile)",
+      "type": "extensionHost",
+      "request": "launch",
+      "args": ["--extensionDevelopmentPath=${workspaceFolder}", "--profile-temp", "--disable-extensions"],
+      "outFiles": ["${workspaceFolder}/out/**/*.cjs"],
+      "sourceMaps": true,
+      "preLaunchTask": "watch"
+    }
+  ]
+}

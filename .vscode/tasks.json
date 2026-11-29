@@ -1,0 +1,29 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      // One dev build, then esbuild in watch mode (pnpm dev). The echo lines tell VS Code when the
+      // first build is done so F5 can launch; esbuild itself prints nothing on success.
+      "label": "watch",
+      "type": "shell",
+      "command": "echo 'T3 Dock: building' && node scripts/build.mjs --dev && echo 'T3 Dock: watching' && node scripts/build.mjs --watch",
+      "isBackground": true,
+      "group": { "kind": "build", "isDefault": true },
+      "presentation": { "reveal": "silent", "panel": "dedicated" },
+      "problemMatcher": {
+        "owner": "t3dock-esbuild",
+        "fileLocation": "relative",
+        // esbuild's errors span several lines with blanks between; read them in the terminal.
+        "pattern": { "regexp": "^(__no_problem_lines__)$", "file": 1, "message": 1 },
+        "background": { "activeBegins": true, "beginsPattern": "T3 Dock: building", "endsPattern": "T3 Dock: watching" }
+      }
+    },
+    {
+      "label": "check",
+      "type": "shell",
+      "command": "pnpm check",
+      "group": "test",
+      "problemMatcher": ["$eslint-stylish", "$tsc"]
+    }
+  ]
+}

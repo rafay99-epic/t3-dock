@@ -17,10 +17,12 @@ export const projectView = (p: ProjectShell): ProjectView => ({ id: p.id, title:
 export function workspaceProjects(shell: ShellState, folders: readonly string[]): ProjectShell[] {
   const projects = [...shell.projects.values()];
   const root = (p: ProjectShell) => normalize(p.workspaceRoot);
+  const byRoot = new Map(projects.map((p) => [root(p), p] as const));
   const matched = new Map<string, ProjectShell>();
   for (const folder of folders.map(normalize)) {
     const best =
-      projects.find((p) => root(p) === folder) ??
+      byRoot.get(folder) ??
+      // eslint-disable-next-line t3dock/no-array-lookup-in-loop -- containment can't be keyed by a Map; only a few folders are open.
       projects.filter((p) => !isHome(root(p)) && contains(root(p), folder)).sort((a, b) => root(b).length - root(a).length)[0] ??
       projects.find((p) => contains(folder, root(p)));
     if (best) matched.set(best.id, best);
