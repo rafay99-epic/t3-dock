@@ -1,6 +1,3 @@
-// What the panel's intents do. Each returns an Effect; failures are logged and shown in the panel by
-// the provider. Domain handlers (composer, agents, editor) live next to their features and are
-// dispatched from here.
 import * as Effect from "effect/Effect";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 import path from "node:path";
@@ -15,7 +12,6 @@ import { editorIntent } from "./handlers/editor.ts";
 import { readingIntent } from "./handlers/reading.ts";
 import { writingIntent } from "./handlers/writing.ts";
 
-/** Where a panel lives: the sidebar view or an editor tab; both have a webview, visibility and disposal. */
 export interface PanelSurface {
   readonly webview: vscode.Webview;
   readonly visible: boolean;
@@ -31,7 +27,6 @@ export interface PanelContext {
 
 export const newCommandId = () => CommandId.make(crypto.randomUUID());
 
-/** The thread the panel has open, or a failure when none is. */
 const currentThread = (ctx: PanelContext) =>
   SubscriptionRef.get(ctx.openThread).pipe(Effect.flatMap((id) => (id === null ? Effect.fail(new Error("No thread is open")) : Effect.succeed(id))));
 
@@ -61,7 +56,6 @@ export function handleIntent(intent: PanelIntent, ctx: PanelContext) {
         return yield* threads.loadOlder(yield* currentThread(ctx));
       case "openFile": {
         const line = Math.max(0, (intent.line ?? 1) - 1);
-        // Agents mostly write paths relative to the thread's folder (worktree or project root).
         const threadId = yield* SubscriptionRef.get(ctx.openThread);
         const state = yield* SubscriptionRef.get(shell.state);
         const thread = threadId ? state.threads.get(threadId) : undefined;
@@ -119,7 +113,6 @@ export function handleIntent(intent: PanelIntent, ctx: PanelContext) {
         return;
       }
       default: {
-        // Feature intents: each feature module handles its own (src/panel/handlers/*).
         const handled = readingIntent(intent, ctx) ?? writingIntent(intent, ctx) ?? agentsIntent(intent, ctx) ?? editorIntent(intent, ctx);
         if (handled) return yield* handled;
         return yield* Effect.logWarning("Panel intent not handled", { intent: intent.type });

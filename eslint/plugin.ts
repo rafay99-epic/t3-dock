@@ -1,5 +1,5 @@
-// The local `t3dock` ESLint plugin: our performance and safety rules. Wired in eslint.config.mjs.
 import noArrayLookupInLoop from "./rules/no-array-lookup-in-loop.ts";
+import noComments from "./rules/no-comments.ts";
 import noConsole from "./rules/no-console.ts";
 import noEmDash from "./rules/no-em-dash.ts";
 import noFloatingEffect from "./rules/no-floating-effect.ts";
@@ -11,6 +11,7 @@ import noSecretLogging from "./rules/no-secret-logging.ts";
 
 export const rules = {
   "no-array-lookup-in-loop": noArrayLookupInLoop,
+  "no-comments": noComments,
   "no-console": noConsole,
   "no-em-dash": noEmDash,
   "no-floating-effect": noFloatingEffect,

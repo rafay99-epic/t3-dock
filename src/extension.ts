@@ -1,5 +1,3 @@
-// T3 Dock: a Cursor-style sidebar for a T3 Code server. Builds the Effect runtime and logger, registers
-// the panel (right sidebar in VS Code, left in Cursor), the classic editor pieces and the commands.
 import * as Effect from "effect/Effect";
 import * as vscode from "vscode";
 import { config } from "./config.ts";
@@ -29,8 +27,6 @@ export function activate(ctx: vscode.ExtensionContext): void {
     panel.openThread(threadId);
     void vscode.commands.executeCommand(isCursor ? "t3dock.panel.focus" : "t3dock.panelRight.focus");
   };
-  // Cursor rejects extension views in its right sidebar: the panel starts in the activity bar, and
-  // "T3: Move Panel Next to Cursor's Agent" moves it beside the agent (Cursor remembers the move).
   const isCursor = /cursor/i.test(vscode.env.appName);
   void vscode.commands.executeCommand("setContext", "t3dock.cursor", isCursor);
 
@@ -126,8 +122,6 @@ export function activate(ctx: vscode.ExtensionContext): void {
     command("t3Dock.openBeside", () => {
       panel.openBeside();
     }),
-    // Cursor rejects extension views in its right sidebar, but lets the user move one there and remembers it.
-    // Focus the panel, then open Cursor's own "Move View" picker; choose "New Secondary Side Bar Entry".
     command("t3Dock.moveToAgentSide", async () => {
       await vscode.commands.executeCommand("t3dock.panel.focus");
       await vscode.commands.executeCommand("workbench.action.moveFocusedView", "t3dock.panel");
@@ -159,7 +153,6 @@ export function activate(ctx: vscode.ExtensionContext): void {
   );
 }
 
-/** The extension's version from its manifest (typed as any by vscode). */
 function extensionVersion(ctx: vscode.ExtensionContext): string {
   const manifest: unknown = ctx.extension.packageJSON;
   return typeof manifest === "object" && manifest !== null && "version" in manifest && typeof manifest.version === "string" ? manifest.version : "unknown";

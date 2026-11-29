@@ -6,8 +6,6 @@ import { OrchestrationV2ThreadProjection } from "@t3tools/contracts";
 import { buildTranscript } from "../src/model/transcript.ts";
 import type { TranscriptRow } from "../src/panel/protocol.ts";
 
-// Real thread projections captured read-only from a T3 server (a few runs each, long text cut,
-// token-like values redacted): test/fixtures/thread-*.json.
 const load = (name: string) =>
   Schema.decodeUnknownSync(Schema.toCodecJson(OrchestrationV2ThreadProjection))(JSON.parse(readFileSync(new URL(`fixtures/${name}`, import.meta.url), "utf8")));
 const busy = load("thread-busy.json");
@@ -54,7 +52,6 @@ test("busy: user message with an image, compaction divider, question card, subag
   const [image] = withImage.attachments;
   assert.equal(image?.kind, "image");
   assert.equal(image?.url, `https://t3.test/${image?.id}`);
-  // The image's context record is the attachment itself: no duplicate chip.
   assert.deepEqual(withImage.contexts, []);
 
   assert.equal(ofKind(rows, "divider")[0]?.text, "Context compacted (676k to 26k tokens)");

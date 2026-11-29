@@ -1,7 +1,3 @@
-// React Doctor gate for `pnpm check`: fails when the panel's health score drops below MIN_SCORE.
-// MIN_SCORE was set on 2026-11-29: 91 on the phase 1 panel, 81 mid phase 2-5 (all warnings: a11y and
-// complexity, no errors). Raise it as the score improves; never lower it to get a change through.
-// React Doctor computes the score through its API, so this needs network. T3DOCK_DOCTOR_MIN overrides.
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 

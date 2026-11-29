@@ -1,6 +1,3 @@
-// Opens the thread's agent family (orchestrator, delegated threads, subagents) and its agent actions.
-// The family is fetched when the thread opens and again while the overlay is open and agents change
-// (the run starts or ends, or the root's live agent count moves). (Agents phase.)
 import { useCallback, useEffect, useState } from "react";
 import type { FamilyMemberView, ThreadHeaderView } from "../../../src/panel/protocol.ts";
 import { onHostMessage, send } from "../../bridge.ts";
@@ -21,7 +18,6 @@ export function AgentsButton({ header }: { header: ThreadHeaderView }) {
     [header.id],
   );
   const refresh = useCallback(() => send({ type: "openFamily" }), []);
-  // When the thread opens (for the count), and while the overlay shows, whenever live work changes.
   useEffect(() => refresh(), [refresh, header.id]);
   useEffect(() => {
     if (open) refresh();

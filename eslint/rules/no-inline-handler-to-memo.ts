@@ -1,13 +1,3 @@
-// t3dock/no-inline-handler-to-memo (webview/)
-// A component wrapped in `memo` re-renders only when a prop changes identity. An inline function,
-// object or array literal is a new value every render, so passing one silently defeats the memo
-// (every transcript row re-renders on every streamed token). Hoist it, or wrap it in useCallback/useMemo.
-//
-// Which components count as memoized:
-// - with type information: any JSX tag whose type is React's MemoExoticComponent/NamedExoticComponent,
-//   so memo components imported from other files are covered;
-// - without: names bound to `memo(...)` / `React.memo(...)` in the same file.
-// `key` is ignored (it isn't a prop), and so are non-memo components and DOM elements, to keep noise low.
 import { AST_NODE_TYPES, type TSESTree } from "@typescript-eslint/utils";
 import { createRule, typeInfo } from "../util.ts";
 
@@ -60,7 +50,6 @@ export default createRule({
       JSXOpeningElement(node) {
         elements.push(node);
       },
-      // Checked at the end so memo components declared below their first use are known.
       "Program:exit"() {
         for (const node of elements) check(node);
       },

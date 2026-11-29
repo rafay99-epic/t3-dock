@@ -1,4 +1,3 @@
-// One-line rows: reasoning ("Thought for 12s"), the turn summary ("Worked for 4m"), dividers and notices.
 import type { TranscriptRow } from "../../../src/panel/protocol.ts";
 import { send } from "../../bridge.ts";
 import { TurnActions } from "../agents/TurnActions.tsx";
@@ -8,7 +7,6 @@ import { useOpen } from "./uiState.ts";
 
 type Row<K extends TranscriptRow["kind"]> = Extract<TranscriptRow, { kind: K }>;
 
-/** A muted toggle line with a chevron; `busy` puts a spinner in the chevron's place (live reasoning). */
 export function FoldLine({ open, onToggle, children, className, busy = false }: { open: boolean; onToggle: () => void; children: React.ReactNode; className?: string; busy?: boolean }) {
   return (
     <button type="button" className={`fold-line ${className ?? ""}`} aria-expanded={open} onClick={onToggle}>
@@ -18,7 +16,6 @@ export function FoldLine({ open, onToggle, children, className, busy = false }: 
   );
 }
 
-/** Thinking: open while it streams (a spinner in the chevron slot), then folded to "Thought for 12s". */
 export function ReasoningRow({ row }: { row: Row<"reasoning"> }) {
   const [open, setOpen] = useOpen(row.id, row.streaming);
   const label = row.streaming ? "Thinking" : row.durationMs !== null && row.durationMs >= 1000 ? `Thought for ${formatDuration(row.durationMs)}` : "Thought";
@@ -32,10 +29,8 @@ export function ReasoningRow({ row }: { row: Row<"reasoning"> }) {
   );
 }
 
-/** Opens by default only when the turn failed, so its steps stay visible. */
 export const turnOpenByDefault = (row: Row<"turn">) => row.failed === true;
 
-/** "Worked for 4m 12s", "Stopped after 30s", "Failed". */
 export function turnLabel(row: Pick<Row<"turn">, "durationMs" | "failed" | "interrupted">): string {
   const ended = row.failed === true || row.interrupted;
   const verb = row.failed ? "Failed" : row.interrupted ? "Stopped" : "Worked";
@@ -44,11 +39,6 @@ export function turnLabel(row: Pick<Row<"turn">, "durationMs" | "failed" | "inte
 
 const filesLabel = (n: number) => (n > 0 ? `${n} ${n === 1 ? "file" : "files"} changed` : null);
 
-/**
- * "Worked for 4m 12s · 3 files changed", folding the turn's steps, with Open diff and turn actions.
- * The text stays muted; only the icon carries a failure (red error). A line with nothing to fold
- * leads with its status icon (check, or circle-slash when stopped) where the chevron would be.
- */
 export function TurnRow({ row }: { row: Row<"turn"> }) {
   const [open, setOpen] = useOpen(row.id, turnOpenByDefault(row));
   const label = turnLabel(row);
@@ -99,7 +89,6 @@ export function DividerRow({ row }: { row: Row<"divider"> }) {
   return (
     <div className="divider">
       <i className={`codicon codicon-${DIVIDER_ICON[row.icon]}`} aria-hidden />
-      {/* Paths may break after each "/" so a worktree path never leaves one orphan word. */}
       <span>{row.text.split("/").flatMap((part, i) => (i === 0 ? [part] : ["/", <wbr key={i} />, part]))}</span>
     </div>
   );

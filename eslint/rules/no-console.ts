@@ -1,7 +1,3 @@
-// t3dock/no-console
-// console output goes nowhere a user can read it later. The host logs through Effect.log* (output
-// channel + rotating file, secrets redacted); the panel forwards to that log with send({ type: "log" }).
-// The option `use` names the replacement for the folder being linted.
 import { AST_NODE_TYPES } from "@typescript-eslint/utils";
 import { createRule } from "../util.ts";
 

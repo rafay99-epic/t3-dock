@@ -1,18 +1,10 @@
-// t3dock/no-secret-logging
-// Tokens never reach a log. The sink redacts known field names, but that is the last net: this rule
-// flags passing a secret-named value (token, secret, password, apiKey, authorization, ticket,
-// credential, or names ending in those, like accessToken) to Effect.log*, Effect.annotateLogs or a
-// sink's write, as an argument, a member (`x.token`) or an object property (`{ token }`).
-// LLM usage names (maxTokens, tokenCount) don't match: the secret word must end the name.
 import { AST_NODE_TYPES, type TSESTree } from "@typescript-eslint/utils";
 import { createRule, rootOf } from "../util.ts";
 
 const SECRET_NAME = /(token|secret|password|passwd|apikey|api_key|authorization|ticket|credentials?)$/i;
-/** Booleans about a secret (hasToken, isPassword) are fine to log. */
 const isSecretName = (name: string) => SECRET_NAME.test(name) && !/^(has|is|no|missing)[A-Z_]/.test(name);
 const LOG_METHODS = /^(log|logTrace|logDebug|logInfo|logWarning|logError|logFatal|annotateLogs)$/;
 
-/** Effect.log*(...) / Effect.annotateLogs(...) / sink.write(...) / this.sink.write(...). */
 function isLogCall(call: TSESTree.CallExpression): boolean {
   const callee = call.callee;
   if (callee.type !== AST_NODE_TYPES.MemberExpression || callee.computed || callee.property.type !== AST_NODE_TYPES.Identifier) return false;
@@ -24,14 +16,12 @@ function isLogCall(call: TSESTree.CallExpression): boolean {
   return /sink$/i.test(name);
 }
 
-/** `session.auth.token` -> "session...token", for the message. */
 const describeMember = (member: TSESTree.MemberExpression) => {
   const root = rootOf(member);
   const property = member.property.type === AST_NODE_TYPES.Identifier ? member.property.name : "?";
   return root?.type === AST_NODE_TYPES.Identifier ? `${root.name}...${property}` : property;
 };
 
-/** The secret-looking name inside a log argument, if any (searches object literals and members). */
 function secretIn(node: TSESTree.Node, depth = 0): string | null {
   if (depth > 3) return null;
   switch (node.type) {

@@ -5,7 +5,6 @@ import { parseUnifiedDiff, type Hunk } from "../src/views/patch.ts";
 
 const hunksOf = (diff: string): Hunk[] => parseUnifiedDiff(diff).flatMap((f) => [...f.hunks]);
 
-// Before: a b c d e f. The turn rewrote c and removed e.
 const patch = `diff --git a/x.ts b/x.ts
 --- a/x.ts
 +++ b/x.ts
@@ -25,7 +24,6 @@ test("finds a hunk where the patch put it, and after lines were added above it",
   assert.ok(hunk);
   assert.equal(locateHunk(after, hunk), 1);
   assert.equal(locateHunk(["new", "lines", ...after], hunk), 3);
-  // You edited inside it: it no longer matches.
   assert.equal(locateHunk(["a", "b", "C1", "mine", "d", "f"], hunk), null);
 });
 
@@ -53,10 +51,7 @@ test("text edits: mid-file replaces whole lines; at the end of a file without a 
   const len = (lines: string[]) => (n: number) => lines[n]?.length ?? 0;
   const doc = ["a", "b", "c"];
   assert.deepEqual(toTextEdit({ start: 1, end: 2, lines: ["B"] }, 3, len(doc), "\n"), { startLine: 1, startChar: 0, endLine: 2, endChar: 0, text: "B\n" });
-  // Replace the last line.
   assert.deepEqual(toTextEdit({ start: 2, end: 3, lines: ["C"] }, 3, len(doc), "\n"), { startLine: 2, startChar: 0, endLine: 2, endChar: 1, text: "C" });
-  // Remove the last line: take the break before it too.
   assert.deepEqual(toTextEdit({ start: 2, end: 3, lines: [] }, 3, len(doc), "\n"), { startLine: 1, startChar: 1, endLine: 2, endChar: 1, text: "" });
-  // Restore lines after the last one.
   assert.deepEqual(toTextEdit({ start: 3, end: 3, lines: ["d"] }, 3, len(doc), "\r\n"), { startLine: 2, startChar: 1, endLine: 2, endChar: 1, text: "\r\nd" });
 });

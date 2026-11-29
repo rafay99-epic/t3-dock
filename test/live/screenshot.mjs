@@ -1,6 +1,3 @@
-// Opens a page in headless Chrome over the DevTools protocol, waits in real time (so sockets to a
-// live T3 server can connect), prints console output and saves a screenshot.
-//   node test/live/screenshot.mjs <file.html> <out.png> [waitMs=8000] [width=1400] [height=900]
 import { spawn } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -45,7 +42,6 @@ const send = (method, params = {}) => new Promise((resolve) => {
 });
 
 await send("Runtime.enable");
-// Headless pages never have window focus, so :focus would never paint in screenshots without this.
 await send("Emulation.setFocusEmulationEnabled", { enabled: true });
 await send("Log.enable");
 await send("Emulation.setDeviceMetricsOverride", { width: Number(width), height: Number(height), deviceScaleFactor: 1, mobile: false });

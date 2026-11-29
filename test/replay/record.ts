@@ -1,13 +1,3 @@
-// Records a thread's projection from the live T3 server as a replay fixture (test/replay/fixtures).
-// Read-only: one orchestration.subscribeShell or subscribeThread snapshot through the extension's own
-// connection code; nothing is sent, approved or stopped. Token from ~/.t3-dock-dev-token (as test/live).
-//
-//   node test/replay/record.ts                                  lists recent threads
-//   node test/replay/record.ts <threadId> <name> [--items=500]  writes test/replay/fixtures/<name>.json.gz
-//
-// Keeps the last --items visible turn items (default 500), like a bounded snapshot. Free text is
-// scrambled by default (letters -> x, digits -> 0; markdown, code structure and lengths kept) so a
-// fixture carries no conversation content or pasted secrets; --raw keeps it (don't commit that).
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import os from "node:os";
@@ -36,12 +26,10 @@ const devTokens = Layer.effect(
   }),
 );
 
-/** Fields holding free text (messages, commands, output, tool input, paths). Ids, enums and dates aren't. */
 const CONTENT = new Set(["text", "input", "code", "prompt", "result", "output", "aggregatedOutput", "stdout", "stderr", "command", "summary", "detail", "message", "query", "label", "description", "title", "content", "markdown", "diff", "patch", "path", "paths", "filePath", "fileName", "viewedImagePath", "worktreePath", "cwd", "progress", "name", "question", "header", "answers"]);
 
 const blur = (text: string) => text.replace(/\p{L}/gu, "x").replace(/\p{N}/gu, "0");
 
-/** Copies `value` with every string under a CONTENT key blurred. */
 function scramble(value: unknown, inContent = false): unknown {
   if (typeof value === "string") return inContent ? blur(value) : value;
   if (Array.isArray(value)) return value.map((v) => scramble(v, inContent));
@@ -76,7 +64,7 @@ const recordThread = (id: string, fixture: string) =>
     const ids = new Set(visibleTurnItems.map((v) => v.item.id));
     const projection = { ...full, visibleTurnItems, turnItems: full.turnItems.filter((item) => ids.has(item.id)) };
     const json = raw ? encode(projection) : scramble(encode(projection));
-    decode(json); // A fixture that doesn't decode is useless; fail here, not in the test.
+    decode(json);
     const dir = path.join(import.meta.dirname, "fixtures");
     mkdirSync(dir, { recursive: true });
     const file = path.join(dir, `${fixture}.json.gz`);

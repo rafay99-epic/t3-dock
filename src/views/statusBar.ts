@@ -1,6 +1,3 @@
-// Right side of the status bar: idle, running with elapsed time, approval needed, offline.
-// Clicking always goes somewhere useful: connect, retry, the waiting thread, the running one (or a
-// pick of them when several run), else the panel.
 import * as DateTime from "effect/DateTime";
 import * as vscode from "vscode";
 import { formatElapsed } from "../format.ts";
@@ -12,7 +9,6 @@ export class StatusBar implements vscode.Disposable {
   private readonly subscriptions: vscode.Disposable[];
   private timer: ReturnType<typeof setInterval> | undefined;
   private readonly session: Session;
-  /** The thread the chat view has open; its run wins when several are running. */
   private focusedThreadId: string | null = null;
 
   constructor(session: Session) {
@@ -39,7 +35,6 @@ export class StatusBar implements vscode.Disposable {
     const waiting = threads.filter((t) => runStateOf(t) === "needs-input");
     const running = threads.filter((t) => runStateOf(t) === "running");
     const focused = running.find((t) => t.id === this.focusedThreadId);
-    // The run to time: the one the chat shows, else the only one.
     const timed: ThreadShell | undefined = focused ?? (running.length === 1 ? running[0] : undefined);
     this.item.backgroundColor = undefined;
 
@@ -60,7 +55,6 @@ export class StatusBar implements vscode.Disposable {
       this.set(`$(play-circle) T3 ${running.length} running`, running.map((t) => t.title).join("\n"), { command: "t3Dock.switchThread", title: "Pick a thread" });
     } else this.set("$(comment-discussion) T3", "Show T3 threads", { command: "t3Dock.showPanel", title: "Show threads" });
 
-    // Tick only while showing an elapsed time; it's a text update, not an animation.
     const ticking = c.kind === "online" && !waiting.length && Boolean(timed);
     if (ticking && !this.timer) this.timer = setInterval(() => this.render(), 1000);
     if (!ticking && this.timer) {

@@ -1,6 +1,3 @@
-// The composer under an open thread. Idle: Enter sends. While a run is active: Enter steers it,
-// Cmd/Ctrl+Enter queues a follow-up, and Stop ends the run. Queued messages show above as dashed bubbles
-// you can edit or cancel. The model, permission mode and plan mode apply to the thread right away.
 import { useEffect, useRef, useState } from "react";
 import type { ThreadHeaderView } from "../../../src/panel/protocol.ts";
 import { send } from "../../bridge.ts";
@@ -14,7 +11,6 @@ import { useDraft, type Draft } from "./useDraft.ts";
 const MOD = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform) ? "Cmd+" : "Ctrl+";
 
 export function Composer({ header }: { header: ThreadHeaderView }) {
-  // A fresh draft per thread.
   return <ThreadComposer key={header.id} header={header} />;
 }
 
@@ -28,7 +24,6 @@ function ThreadComposer({ header }: { header: ThreadHeaderView }) {
   const plan = header.interactionMode === "plan";
 
   return (
-    // data-busy: Queue, Stop and Steer are all showing, so the model chip drops to its icon (composer.css).
     <div className="composer" data-busy={running && draft.hasContent ? "" : undefined}>
       {header.queued.length > 0 ? (
         <ul className="composer-queued" aria-label="Queued messages">
@@ -56,7 +51,6 @@ function ThreadComposer({ header }: { header: ThreadHeaderView }) {
   );
 }
 
-/** In place of the composer for a provider subagent: why you can't write here, and the way to its parent. */
 function ReadOnlyNote({ header }: { header: ThreadHeaderView }) {
   const parent = header.breadcrumb.at(-1);
   return (
@@ -74,10 +68,6 @@ function ReadOnlyNote({ header }: { header: ThreadHeaderView }) {
   );
 }
 
-/**
- * Right of the footer. Idle: Send. While a run is active: Queue and Steer (labeled) once there's a draft,
- * and Stop always.
- */
 function RunActions({ running, draft, onSubmit }: { running: boolean; draft: Draft; onSubmit: (mode: SendMode) => void }) {
   const canSend = draft.hasContent && !draft.busy && !draft.uploading;
   const sendTitle = draft.uploading ? "Waiting for images to upload" : running ? "Steer this run (Enter)" : "Send (Enter)";
@@ -109,12 +99,10 @@ function RunActions({ running, draft, onSubmit }: { running: boolean; draft: Dra
   );
 }
 
-/** A message waiting behind the active run: edit it in place or cancel it. */
 function QueuedBubble({ runId, text }: { runId: string; text: string }) {
   const [editing, setEditing] = useState<string | null>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const isEditing = editing !== null;
-  // Editing starts from a click on Edit; take the caret there.
   useEffect(() => {
     if (isEditing) input.current?.focus();
   }, [isEditing]);

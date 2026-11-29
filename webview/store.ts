@@ -1,5 +1,3 @@
-// The panel's state: the latest view model from the host, with transcript row patches applied by id.
-// Components read slices with useStore(selector); a slice re-renders only when its value changes.
 import { useSyncExternalStore } from "react";
 import type { ConnectionState } from "../src/protocol.ts";
 import type { HostToPanel, ModelOptionView, ProjectScope, ThreadHeaderView, ThreadRowView, TranscriptRow } from "../src/panel/protocol.ts";
@@ -38,7 +36,6 @@ function set(patch: Partial<PanelState>): void {
   for (const listener of listeners) listener();
 }
 
-/** Applies one host message. */
 export function apply(message: HostToPanel): void {
   switch (message.type) {
     case "connection":
@@ -48,7 +45,6 @@ export function apply(message: HostToPanel): void {
     case "threads":
       return set({ threads: message.rows });
     case "thread":
-      // A new (or closed) thread: start from an empty transcript; patches follow.
       return set({ header: message.header, rowsById: new Map(), order: [] });
     case "rows": {
       if (state.header?.id !== message.threadId) return;

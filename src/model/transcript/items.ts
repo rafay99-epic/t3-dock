@@ -1,5 +1,3 @@
-// Single turn items -> rows: messages, request cards (approvals, questions, secrets), plans, dividers and
-// notices. Work items and subagents are grouped elsewhere (work.ts, agents.ts).
 import type { KnownComposerContextRecord, OrchestrationV2RuntimeRequest, OrchestrationV2ThreadProjection } from "@t3tools/contracts";
 import type { ApprovalOptionView, AttachmentView, ContextChipView, TranscriptRow } from "../../panel/protocol.ts";
 import type { AttachmentUrls } from "./attachments.ts";
@@ -9,12 +7,10 @@ import type { ItemOf } from "./work.ts";
 type Projection = OrchestrationV2ThreadProjection;
 type Row<K extends TranscriptRow["kind"]> = Extract<TranscriptRow, { kind: K }>;
 
-/** Lookups the item mappers share, built once per projection. */
 export interface ItemContext {
   readonly messageText: ReadonlyMap<string, string>;
   readonly requests: ReadonlyMap<string, OrchestrationV2RuntimeRequest>;
   readonly plans: ReadonlyMap<string, Projection["plans"][number]>;
-  /** Plans a run was started from (accepted). */
   readonly startedPlans: ReadonlySet<string>;
   readonly urls: AttachmentUrls;
 }
@@ -29,7 +25,6 @@ export function itemContext(projection: Projection, urls: AttachmentUrls): ItemC
   };
 }
 
-/** A message body, restored from its message record when the item's copy was deduped. */
 const bodyOf = (item: { readonly text: string; readonly textOmitted?: true; readonly messageId: string }, ctx: ItemContext) =>
   item.textOmitted ? (ctx.messageText.get(item.messageId) ?? item.text) : item.text;
 
@@ -40,10 +35,8 @@ function attachmentView(attachment: ItemOf<"user_message">["attachments"][number
 
 type ContextRecord = NonNullable<ItemOf<"user_message">["context"]>["records"][number];
 
-/** Records of a kind this build knows; unknown kinds carry an opaque `payload`. */
 const isKnownRecord = (record: ContextRecord): record is KnownComposerContextRecord => !("payload" in record);
 
-/** One context record as a chip, or null when another part of the bubble shows it (attachments). */
 function contextChip(record: ContextRecord, attachmentIds: ReadonlySet<string>): ContextChipView | null {
   if (!isKnownRecord(record)) return { kind: "other", label: record.label || record.kind };
   switch (record.kind) {
@@ -91,7 +84,6 @@ const DEFAULT_APPROVAL_OPTIONS: readonly ApprovalOptionView[] = [
   { decision: "decline", label: "Deny" },
 ];
 
-/** Approval card: status from the runtime request when T3 has it, else from the item. */
 export function approvalRow(item: ItemOf<"approval_request">, at: number, ctx: ItemContext): Row<"approval"> {
   const request = ctx.requests.get(item.requestId);
   const decided = request?.decision;
@@ -123,7 +115,6 @@ export function approvalRow(item: ItemOf<"approval_request">, at: number, ctx: I
   };
 }
 
-/** An answer value as display text ("a, b" for multi-select). */
 function answerText(value: unknown): string {
   if (typeof value === "string") return value;
   if (Array.isArray(value)) return value.map(answerText).join(", ");
@@ -161,7 +152,6 @@ export function questionRow(item: ItemOf<"user_input_request">, at: number, ctx:
   };
 }
 
-/** Secret card. `requestId` is the turn item id: secrets.answerRequest takes the item, not a runtime request. */
 export function secretRow(item: ItemOf<"secret_request">, at: number): Row<"secret"> {
   const fields = item.fields?.length
     ? item.fields.map((f) => ({ name: f.name, label: f.label, secret: f.secret ?? true }))
@@ -226,7 +216,6 @@ export function handoffRow(item: ItemOf<"handoff">, at: number): Row<"divider"> 
   return { kind: "divider", id: item.id, at, icon: "handoff", text: `Switched to ${to}, context handed off` };
 }
 
-/** The divider before a user message that changed model or effort. */
 export function modelSwitchRow(item: ItemOf<"user_message">, at: number): Row<"divider"> | null {
   const change = item.modelSwitch;
   if (!change) return null;

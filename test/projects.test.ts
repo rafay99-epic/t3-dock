@@ -3,7 +3,6 @@ import { test } from "node:test";
 import { projectScope, workspaceProjects } from "../src/model/projects.ts";
 import type { ProjectShell, ShellState } from "../src/state/shell.ts";
 
-// Fixtures carry only the fields project matching reads; the cast is test-only.
 const project = (id: string, workspaceRoot: string) => ({ id, title: id, workspaceRoot }) as unknown as ProjectShell;
 const shell = (...projects: ProjectShell[]): ShellState => ({ sequence: 1, projects: new Map(projects.map((p) => [p.id, p])), threads: new Map() });
 

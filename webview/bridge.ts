@@ -1,4 +1,3 @@
-// The panel's link to the extension host: send intents, receive view-model messages.
 import type { HostToPanel, PanelIntent } from "../src/panel/protocol.ts";
 
 declare function acquireVsCodeApi(): { postMessage(message: unknown): void };

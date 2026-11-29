@@ -21,7 +21,6 @@ test("a run ends when the active run goes away or another takes its place", () =
   assert.deepEqual(endedRuns(new Map(), new Map([["t1", thread(null)]])), []);
 });
 
-// Checkpoints carry only what the turn-count reads look at; the cast is test-only.
 const checkpoint = (runId: string | null, appRunOrdinal: number | null, files: number, status: OrchestrationV2Checkpoint["status"] = "ready") =>
   ({ runId: runId === null ? null : RunId.make(runId), appRunOrdinal, status, files: Array.from({ length: files }, (_, i) => ({ path: `f${i}`, kind: "M", additions: 1, deletions: 0 })) }) as unknown as OrchestrationV2Checkpoint;
 

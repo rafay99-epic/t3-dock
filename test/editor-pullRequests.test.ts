@@ -84,7 +84,6 @@ test("checks notifications: a watched PR's checks finishing or failing, nothing 
 
   assert.deepEqual(states([at("pending", true)], [at("passing", true)]), ["5 passed"]);
   assert.deepEqual(states([at("passing", true)], [at("failing", true)]), ["5 failed"]);
-  // The watch ends with the checks: still news.
   assert.deepEqual(states([at("pending", true)], [at("passing", false)]), ["5 passed"]);
   assert.deepEqual(states([at("pending", false)], [at("failing", false)]), []);
   assert.deepEqual(states([], [at("failing", true)]), []);

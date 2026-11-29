@@ -6,7 +6,6 @@ const memoRow = `import { memo } from "react"; const Row = memo(function Row(pro
 typedTester.run("no-inline-handler-to-memo (typed)", rule, {
   valid: [
     { code: `${memoRow} declare const open: () => void; const a = <Row onOpen={open} />;`, filename: "react.tsx" },
-    // Not memoized: inline handlers are fine.
     { code: `function Plain(props: { onOpen: () => void }) { return null; } const a = <Plain onOpen={() => {}} />;`, filename: "react.tsx" },
     { code: `const a = <button onClick={() => {}} />;`, filename: "react.tsx" },
   ],

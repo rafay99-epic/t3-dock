@@ -1,8 +1,3 @@
-// t3dock/no-full-transcript-post (src/panel/**)
-// The panel receives transcript changes as patches, never the whole row list: a streamed token must
-// cost one row, not the thread. Flags `{ type: "rows" }` messages whose `patch` doesn't come from
-// `diffRows(...)` (directly or through a variable), and `transcriptRows(...)` passed straight into a
-// `post`/`postMessage` call.
 import { AST_NODE_TYPES, type TSESLint, type TSESTree } from "@typescript-eslint/utils";
 import { calleeName, createRule, isFunction, variableOf } from "../util.ts";
 
@@ -20,7 +15,6 @@ function propertyNamed(object: TSESTree.ObjectExpression, name: string): TSESTre
   );
 }
 
-/** Whether `node` is a diffRows patch: `diffRows(...).patch`, `result.patch`, or `{ patch } = diffRows(...)`. */
 function fromDiffRows(context: Context, node: TSESTree.Node): boolean {
   if (node.type === AST_NODE_TYPES.MemberExpression) {
     if (isDiffRowsCall(node.object)) return true;
@@ -30,13 +24,11 @@ function fromDiffRows(context: Context, node: TSESTree.Node): boolean {
   return declaredFrom(context, node, (init, id) => (id.type === AST_NODE_TYPES.ObjectPattern && isDiffRowsCall(init)) || fromDiffRows(context, init));
 }
 
-/** Whether every declaration of `id` is a `const`/`let` whose initializer passes `check`. */
 function declaredFrom(context: Context, id: TSESTree.Identifier, check: (init: TSESTree.Expression, target: TSESTree.Node) => boolean): boolean {
   const defs = variableOf(context, id)?.defs ?? [];
   return defs.length > 0 && defs.every((def) => def.node.type === AST_NODE_TYPES.VariableDeclarator && def.node.init !== null && check(def.node.init, def.node.id));
 }
 
-/** Whether `node` is (part of) an argument to post/postMessage, within the same function. */
 function insidePostArgument(node: TSESTree.Node): boolean {
   let child: TSESTree.Node = node;
   for (let parent = node.parent; parent; child = parent, parent = parent.parent) {

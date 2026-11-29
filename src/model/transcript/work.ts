@@ -1,5 +1,3 @@
-// Work items (commands, edits, reads, searches, tool calls, and the thinking between them) -> work entries,
-// plus the one-line summary a work group shows ("Ran 4 commands, edited 2 files"). Our own wording.
 import type { OrchestrationV2TurnItem } from "@t3tools/contracts";
 import type { ItemStatus, WorkEntryView } from "../../panel/protocol.ts";
 import { basename, firstLine, outputTail, plural, span } from "./text.ts";
@@ -7,25 +5,15 @@ import { basename, firstLine, outputTail, plural, span } from "./text.ts";
 export type Item = OrchestrationV2TurnItem;
 export type ItemOf<T extends Item["type"]> = Extract<Item, { type: T }>;
 
-/** Turn item types that fold into a work group. */
 const WORK_TYPES: ReadonlySet<Item["type"]> = new Set(["command_execution", "file_change", "file_search", "web_search", "dynamic_tool", "reasoning"]);
 
-/**
- * Tool calls another row already shows: the question card, the secret card, the agent card. A
- * delegate_task call is hidden only when its run shows the subagent (see `transcript.ts`).
- */
 const SHOWN_ELSEWHERE: ReadonlySet<string> = new Set(["AskUserQuestion", "mcp__t3-code__request_secret", "ExitPlanMode", "TodoWrite"]);
 export const DELEGATE_TOOL = "mcp__t3-code__delegate_task";
-/** A tool that shows the user a message: rendered as assistant text, not as work. */
 export const SEND_TO_USER_TOOL = "mcp__t3-code__send_to_user";
 
 export const isWorkItem = (item: Item): boolean => WORK_TYPES.has(item.type);
 export const isShownElsewhere = (item: Item): boolean => item.type === "dynamic_tool" && item.toolName !== null && SHOWN_ELSEWHERE.has(item.toolName);
 
-/**
- * An item's status for display. `live` is false once its run has ended: an item still marked running
- * then (a lost completion event) shows as done, not as a spinner forever.
- */
 export function itemStatus(item: Item, live: boolean): ItemStatus {
   switch (item.status) {
     case "failed":
@@ -43,7 +31,6 @@ const READ_TOOLS = new Set(["Read", "read", "read_file", "view", "NotebookRead"]
 const SEARCH_TOOLS = new Set(["Grep", "Glob", "LS", "grep", "glob", "search", "find", "list_files"]);
 const WEB_TOOLS = new Set(["WebSearch", "WebFetch", "web_search", "web_fetch"]);
 
-/** A string field of a tool's input object, if it has one. */
 function inputField(input: unknown, ...keys: string[]): string | null {
   if (typeof input !== "object" || input === null) return null;
   for (const key of keys) {
@@ -53,14 +40,12 @@ function inputField(input: unknown, ...keys: string[]): string | null {
   return null;
 }
 
-/** "mcp__figma__use_figma" -> "figma: use_figma"; other names as they are. */
 export function toolLabel(name: string | null): string {
   if (!name) return "Tool";
   const mcp = /^mcp__(.+?)__(.+)$/.exec(name);
   return mcp ? `${mcp[1]}: ${mcp[2]}` : name;
 }
 
-/** Short one-line view of a tool's input, for tools T3 gave no title. */
 function inputSummary(input: unknown): string | null {
   if (input === null || input === undefined) return null;
   if (typeof input === "string") return firstLine(input, 160) || null;
@@ -69,10 +54,8 @@ function inputSummary(input: unknown): string | null {
   return text.length > 160 ? `${text.slice(0, 159)}…` : text;
 }
 
-/** Longest failure message a tool entry carries (the row clamps it to two lines). */
 const TOOL_ERROR_CHARS = 300;
 
-/** A failed tool's error text: its output as a string, or the output's error/message field. Null when T3 withheld it. */
 function toolError(output: unknown): string | null {
   const text = typeof output === "string" ? output : inputField(output, "error", "message");
   const flat = text?.replace(/\s+/g, " ").trim();
@@ -80,7 +63,6 @@ function toolError(output: unknown): string | null {
   return flat.length > TOOL_ERROR_CHARS ? `${flat.slice(0, TOOL_ERROR_CHARS - 1)}…` : flat;
 }
 
-/** The work entry for one work item. */
 export function workEntry(item: Item, live: boolean): WorkEntryView | null {
   const status = itemStatus(item, live);
   switch (item.type) {
@@ -133,16 +115,13 @@ export function workEntry(item: Item, live: boolean): WorkEntryView | null {
   }
 }
 
-/** Status of a group: running while anything runs, failed if anything failed, else done. */
 export function groupStatus(entries: readonly WorkEntryView[]): ItemStatus {
   if (entries.some((e) => e.status === "running")) return "running";
   return entries.some((e) => e.status === "failed" && e.kind !== "thought") ? "failed" : "done";
 }
 
-/** Longest command or tool title a running group's line names; longer ones are generalized (the entry shows them). */
 const LIVE_LABEL_CHARS = 24;
 
-/** What a running entry is doing right now, in plain words. `commands`: how many commands are running. */
 function liveLabel(entry: WorkEntryView, commands: number): string {
   switch (entry.kind) {
     case "command": {
@@ -163,11 +142,6 @@ function liveLabel(entry: WorkEntryView, commands: number): string {
   }
 }
 
-/**
- * The group's one line. Live: what the running entry does ("Running pnpm test", or "Running 2 commands"
- * so the line never repeats a long command). Finished: counts,
- * "Ran 4 commands, edited 2 files, read 3 files", with failures called out.
- */
 export function workSummary(entries: readonly WorkEntryView[]): string {
   const running = entries.findLast((e) => e.status === "running" && e.kind !== "thought") ?? entries.findLast((e) => e.status === "running");
   if (running) return liveLabel(running, entries.filter((e) => e.kind === "command" && e.status === "running").length);

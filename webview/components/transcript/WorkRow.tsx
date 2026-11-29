@@ -1,6 +1,3 @@
-// A work group: one summary line ("Ran 4 commands, edited 2 files") that opens to its entries. Commands
-// expand to their output (tail inline, full output on demand, live output while running and open);
-// edits open the native diff; reads open the file. Red marks only the status icon and the exit badge.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import type { ItemStatus, TranscriptRow, WorkEntryView } from "../../../src/panel/protocol.ts";
 import { send } from "../../bridge.ts";
@@ -18,7 +15,6 @@ const dirname = (path: string) => {
   return parts.length > 1 ? parts.slice(-3, -1).join("/") : "";
 };
 
-/** The shared spinner or error icon while running or failed; the kind's own muted icon (`idle`) once done. */
 function EntryIcon({ status, idle }: { status: ItemStatus; idle: string }) {
   if (status === "done") return <i className={`codicon codicon-${idle} idle`} aria-hidden />;
   return <StatusIcon status={status} label={status === "running" ? "Running" : "Failed"} />;
@@ -70,7 +66,6 @@ function EntryView({ entry }: { entry: WorkEntryView }) {
   }
 }
 
-/** A tool call. Failed: its error under it (one muted line, two at most), or "Failed" as the title when T3 sent none. */
 function ToolEntry({ entry }: { entry: Entry<"tool"> }) {
   const failed = entry.status === "failed";
   return (
@@ -89,7 +84,6 @@ function ToolEntry({ entry }: { entry: Entry<"tool"> }) {
   );
 }
 
-/** An edit: opens the native diff, real file on the right. */
 function EditEntry({ entry }: { entry: Entry<"edit"> }) {
   return (
     <button type="button" className="entry clickable" title={`Open the diff of ${entry.path}`} onClick={() => send({ type: "openEditDiff", itemId: entry.id })}>
@@ -102,7 +96,6 @@ function EditEntry({ entry }: { entry: Entry<"edit"> }) {
   );
 }
 
-/** A read: opens the file when the path is absolute. */
 function ReadEntry({ entry }: { entry: Entry<"read"> }) {
   const [first] = entry.paths;
   const openable = first?.startsWith("/") === true;
@@ -130,7 +123,6 @@ function ThoughtEntry({ entry }: { entry: Entry<"thought"> }) {
   );
 }
 
-/** A command line; open shows its output. Running and open: live output from the host. */
 function CommandEntry({ entry }: { entry: Entry<"command"> }) {
   const [open, setOpen] = useOpen(entry.id, entry.status === "running");
   const failedCode = entry.exitCode !== null && entry.exitCode !== 0 ? entry.exitCode : null;
@@ -148,10 +140,6 @@ function CommandEntry({ entry }: { entry: Entry<"command"> }) {
   );
 }
 
-/**
- * True while `ref`'s box has more content below the fold, so the output can fade at its bottom edge
- * (and stop fading once scrolled to the end). Rechecked when `content` changes and on scroll.
- */
 function useMoreBelow(ref: RefObject<HTMLElement | null>, content: unknown): readonly [boolean, () => void] {
   const [more, setMore] = useState(false);
   const check = useCallback(() => {
@@ -162,7 +150,6 @@ function useMoreBelow(ref: RefObject<HTMLElement | null>, content: unknown): rea
   return [more, check] as const;
 }
 
-/** An open command: the full command line, its output, and actions. Mounted only while open. */
 function CommandBody({ entry }: { entry: Entry<"command"> }) {
   const running = entry.status === "running";
   const fetched = useCommandOutput(entry.id);

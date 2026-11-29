@@ -1,6 +1,3 @@
-// Notifications driven by the shell stream, for this window's threads: watched PR checks that finished
-// or failed, and (setting-gated) runs finishing in threads you opened while the window is in the
-// background. Clicking "Open thread" opens it in the panel.
 import * as vscode from "vscode";
 import type { Session } from "../session.ts";
 import type { ShellState, ThreadShell } from "../state/shell.ts";
@@ -12,7 +9,6 @@ const openThread = (threadId: string) => vscode.commands.executeCommand("t3Dock.
 export class ShellNotifier implements vscode.Disposable {
   private readonly session: Session;
   private readonly inScope: (thread: ThreadShell) => boolean;
-  /** Threads opened in the panel this session: only their runs report finishing. */
   private readonly opened: ReadonlySet<string>;
   private readonly subscription: vscode.Disposable;
   private prev: ShellState;
@@ -33,7 +29,6 @@ export class ShellNotifier implements vscode.Disposable {
     const next = this.session.shell;
     const prev = this.prev;
     this.prev = next;
-    // The first snapshot (and each one after a reconnect) is a baseline, not news.
     if (prev.sequence < 0) return;
     const scoped = (id: string) => {
       const thread = next.threads.get(id);

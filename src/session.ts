@@ -1,5 +1,3 @@
-// A plain (non-Effect) view of the runtime's state for the classic editor pieces: status bar, approval
-// notifications, follow mode. It mirrors the connection state and shell into fields and fires events.
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Stream from "effect/Stream";
@@ -61,7 +59,6 @@ export class Session implements vscode.Disposable {
     return this.shell.threads.get(threadId);
   }
 
-  /** Answers an approval from an editor notification. */
   respond(threadId: string, requestId: string, decision: ApprovalDecision): Promise<void> {
     return this.runtime.runPromise(
       Effect.gen(function* () {

@@ -1,5 +1,3 @@
-// The user's message: a right-aligned bubble with image thumbnails, context chips (threads, skills,
-// files...), a steer marker, and a fold for long text. Images open in a full-size preview.
 import { useEffect, useRef, useState } from "react";
 import type { AttachmentView, ContextChipView, TranscriptRow } from "../../../src/panel/protocol.ts";
 import { send } from "../../bridge.ts";
@@ -35,7 +33,6 @@ function Chip({ chip }: { chip: ContextChipView }) {
   );
 }
 
-/** One image: asks the host for a signed URL until it has one; a broken URL asks again. */
 function Thumbnail({ image, onOpen }: { image: AttachmentView; onOpen: () => void }) {
   useEffect(() => {
     if (image.url === null) requestImageUrl(image.id);
@@ -54,7 +51,6 @@ function Thumbnail({ image, onOpen }: { image: AttachmentView; onOpen: () => voi
   );
 }
 
-/** Full-size preview in a modal dialog, with arrows (buttons or keys) between the message's images. */
 function ImagePreview({ images, start, onClose }: { images: readonly AttachmentView[]; start: number; onClose: () => void }) {
   const [index, setIndex] = useState(start);
   const dialog = useRef<HTMLDialogElement>(null);

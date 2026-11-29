@@ -1,5 +1,3 @@
-// The editor side of T3 Dock: status bar, notifications, inline Keep / Undo and the palette commands.
-// extension.ts calls registerEditor once at activation and disposes what it returns.
 import * as path from "node:path";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -21,11 +19,8 @@ import { InlineReview } from "./inlineReview.ts";
 import { ShellNotifier } from "./notifications.ts";
 import { threadPatches } from "./turnDiff.ts";
 
-/** What the editor needs from the panel (PanelProvider implements it). */
 export interface PanelLink {
-  /** The thread the panel has open, or null. */
   readonly openThreadId: () => string | null;
-  /** A visible panel has this thread open. */
   readonly isShowing: (threadId: string) => boolean;
   readonly onDidChangeOpenThread: vscode.Event<string | null>;
 }
@@ -34,7 +29,6 @@ export interface EditorDeps {
   readonly runtime: T3Runtime;
   readonly session: Session;
   readonly panel: PanelLink;
-  /** Opens a thread in the panel and focuses it. */
   readonly reveal: (threadId: string) => void;
 }
 
@@ -43,7 +37,6 @@ const setting = (key: string, fallback: boolean) => vscode.workspace.getConfigur
 
 const ICONS: Record<ThreadRowView["state"], string> = { running: "play-circle", "needs-input": "bell-dot", failed: "error", idle: "circle-outline" };
 
-/** "now", "8m ago", "3h ago", "4d ago". */
 function ago(ms: number): string {
   const minutes = Math.round((Date.now() - ms) / 60_000);
   if (minutes < 1) return "now";
@@ -57,7 +50,6 @@ export function registerEditor({ runtime, session, panel, reveal }: EditorDeps):
   const opened = new Set<string>();
   const statusBar = new StatusBar(session);
   const docs = new DiffDocuments();
-  // Cursor keeps the right sidebar for its agent: there the panel lives in the activity bar.
   const panelView = /cursor/i.test(vscode.env.appName) ? "t3dock.panel" : "t3dock.panelRight";
 
   let review: InlineReview | undefined;
@@ -76,7 +68,6 @@ export function registerEditor({ runtime, session, panel, reveal }: EditorDeps):
     return thread ? (thread.worktreePath ?? session.shell.projects.get(thread.projectId)?.workspaceRoot ?? null) : null;
   };
 
-  /** This window's threads: waiting and running first, then each shelf, newest first. */
   const pickThread = async (placeHolder: string): Promise<string | undefined> => {
     const shell = session.shell;
     const projects = workspaceProjects(shell, folders());
@@ -112,7 +103,6 @@ export function registerEditor({ runtime, session, panel, reveal }: EditorDeps):
     return (await vscode.window.showQuickPick(items, { placeHolder, matchOnDescription: true }))?.threadId;
   };
 
-  /** Commands the agent ran in a thread, newest first, without repeats. */
   const recentCommands = (threadId: string) =>
     runtime.runPromise(
       Effect.scoped(
@@ -169,7 +159,6 @@ export function registerEditor({ runtime, session, panel, reveal }: EditorDeps):
     }),
     command("t3Dock.runInTerminal", async (arg) => {
       const threadId = panel.openThreadId();
-      // A command from the panel, else one the open thread's agent ran, else one you type.
       const typeOne = "$(edit) Type a command...";
       let text = typeof arg === "string" ? arg : undefined;
       if (text === undefined) {
@@ -182,7 +171,6 @@ export function registerEditor({ runtime, session, panel, reveal }: EditorDeps):
       const name = cwd ? `T3: ${path.basename(cwd)}` : "T3";
       const terminal = vscode.window.terminals.find((t) => t.name === name && t.exitStatus === undefined) ?? vscode.window.createTerminal(cwd ? { name, cwd } : { name });
       terminal.show();
-      // Not executed: you review it and press Enter.
       terminal.sendText(text, false);
     }),
     command("t3Dock.keepHunk", (arg) => review?.keep(hunkId(arg))),

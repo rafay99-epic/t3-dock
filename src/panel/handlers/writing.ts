@@ -1,6 +1,3 @@
-// Panel intents for the writing features (the composer): send, steer, queue, new threads, models and
-// modes, image uploads, editor context, queued messages, question and secret answers. Return null for
-// intents this module doesn't handle. Message text and secret values are never logged.
 import { execFile } from "node:child_process";
 import { basename } from "node:path";
 import * as Effect from "effect/Effect";
@@ -22,11 +19,8 @@ import type { PanelContext } from "../intents.ts";
 
 type Requirements = Connection | Threads | Shell | Scope.Scope;
 
-/** The latest server config the composer uses; every panel's feed keeps it current. */
 let catalog: ServerCatalog = emptyCatalog;
-/** Per thread: the model picked since its last message. The next message carries it, then it's cleared. */
 const pendingModels = new Map<string, ModelSelection>();
-/** Panels whose catalog feed is running. */
 const feeding = new WeakSet<PanelContext["view"]>();
 
 export function writingIntent(intent: PanelIntent, ctx: PanelContext): Effect.Effect<void, unknown, Requirements> | null {
@@ -44,7 +38,6 @@ export function writingIntent(intent: PanelIntent, ctx: PanelContext): Effect.Ef
     case "setInteractionMode":
       return onThread(ctx, (threadId) => dispatch({ type: "thread.interaction-mode.set", commandId: newCommandId(), threadId, interactionMode: intent.interactionMode }));
     case "uploadImage":
-      // Uploads run beside other intents so typing and sending stay responsive.
       return Effect.forkScoped(uploadImage(intent, ctx)).pipe(Effect.asVoid);
     case "discardImage":
       return discardAttachment(intent.attachmentId).pipe(Effect.catch((e) => Effect.logWarning("Couldn't delete an unsent attachment", { reason: describeError(e) })));
@@ -63,7 +56,6 @@ export function writingIntent(intent: PanelIntent, ctx: PanelContext): Effect.Ef
     case "acceptPlan":
       return onThread(ctx, (threadId) =>
         Effect.gen(function* () {
-          // Like T3 web: back to default mode, then send the plan as the implementation request.
           yield* dispatch({ type: "thread.interaction-mode.set", commandId: newCommandId(), threadId, interactionMode: "default" });
           const message = messageDispatch({ threadId, text: `${PLAN_IMPLEMENTATION_PROMPT_PREFIX}${intent.markdown}`, mode: "send", images: [], contexts: [], environmentId: null });
           yield* dispatch({ ...message, sourcePlanRef: { threadId, planId: PlanId.make(intent.planId) } });
@@ -76,7 +68,6 @@ export function writingIntent(intent: PanelIntent, ctx: PanelContext): Effect.Ef
 
 const composerEvent = (ctx: PanelContext, event: ComposerEvent) => ctx.post({ type: "composer", event });
 
-/** Runs a send or launch and tells the composer how it went, inline (it keeps the draft on failure). */
 const reportResult = <E, R>(ctx: PanelContext, clientId: string, effect: Effect.Effect<void, E, R>) =>
   effect.pipe(
     Effect.andThen(composerEvent(ctx, { kind: "result", clientId, error: null })),
@@ -91,12 +82,10 @@ const reportResult = <E, R>(ctx: PanelContext, clientId: string, effect: Effect.
 const currentThread = (ctx: PanelContext) =>
   SubscriptionRef.get(ctx.openThread).pipe(Effect.flatMap((id) => (id === null ? Effect.fail(new CommandRejected({ command: "composer", detail: "no thread is open" })) : Effect.succeed(id))));
 
-/** T3 web's prefix for implementing a proposed plan (apps/web/src/proposedPlan.ts). */
 const PLAN_IMPLEMENTATION_PROMPT_PREFIX = "PLEASE IMPLEMENT THIS PLAN:\n";
 
 const onThread = <A, E, R>(ctx: PanelContext, f: (threadId: ThreadId) => Effect.Effect<A, E, R>) => currentThread(ctx).pipe(Effect.flatMap((id) => f(ThreadId.make(id))), Effect.asVoid);
 
-/** The open thread's projection (already watched by the panel, so this is a read of live state). */
 const projectionOf = (threadId: string) =>
   Effect.gen(function* () {
     const threads = yield* Threads;
@@ -105,13 +94,8 @@ const projectionOf = (threadId: string) =>
     return state.projection;
   });
 
-/** Builder failures (a missing environment id, say) as typed rejections. */
 const build = <A>(command: string, f: () => A) => Effect.try({ try: f, catch: (e) => new CommandRejected({ command, detail: describeError(e) }) });
 
-// ---------------------------------------------------------------------------------------------------
-// The model catalog
-
-/** Posts the catalog and new-thread defaults to one panel. */
 const postCatalog = (ctx: PanelContext) =>
   Effect.gen(function* () {
     const shell = yield* SubscriptionRef.get((yield* Shell).state);
@@ -122,10 +106,6 @@ const postCatalog = (ctx: PanelContext) =>
     yield* composerEvent(ctx, { kind: "defaults", model: fallback ? modelRef(catalog.providers, fallback) : null, projectModels, runtimeMode: catalog.defaultRuntimeMode });
   });
 
-/**
- * Keeps one panel's catalog current: subscribeServerConfig sends the config (server.getConfig's snapshot)
- * on every new socket, then provider and settings changes. Runs for the panel's life.
- */
 const watchModels = (ctx: PanelContext) =>
   Effect.gen(function* () {
     if (feeding.has(ctx.view)) return yield* postCatalog(ctx);
@@ -147,9 +127,6 @@ const watchModels = (ctx: PanelContext) =>
       Effect.forkScoped,
     );
   });
-
-// ---------------------------------------------------------------------------------------------------
-// Sending
 
 type SendIntent = Extract<PanelIntent, { type: "send" }>;
 type LaunchIntent = Extract<PanelIntent, { type: "launch" }>;
@@ -173,13 +150,11 @@ const send = (intent: SendIntent, ctx: PanelContext) =>
     yield* Effect.logInfo("Message sent", { mode: intent.mode, images: intent.images.length, contexts: intent.contexts.length });
   });
 
-/** Runs git in a folder; fails when git does. */
 const git = (cwd: string, args: readonly string[]) =>
   Effect.tryPromise(
     () => new Promise<string>((resolve, reject) => execFile("git", [...args], { cwd, timeout: 5_000 }, (error, stdout) => (error ? reject(error) : resolve(stdout.trim())))),
   );
 
-/** The branch new worktrees start from: origin's default branch, else the checked-out one, else main. */
 const defaultBranch = (root: string) =>
   git(root, ["symbolic-ref", "--short", "refs/remotes/origin/HEAD"]).pipe(
     Effect.map((ref) => ref.replace(/^origin\//, "")),
@@ -216,10 +191,6 @@ const launch = (intent: LaunchIntent, ctx: PanelContext) =>
     yield* SubscriptionRef.set(ctx.openThread, threadId);
   });
 
-/**
- * Moves the open thread to another model. Same provider instance: thread.model-selection.set. Another
- * instance: provider.switch (T3 hands the context over). Either way the next message carries the model.
- */
 const setModel = (choice: Extract<PanelIntent, { type: "setModel" }>["model"], ctx: PanelContext) =>
   Effect.gen(function* () {
     const threadId = yield* currentThread(ctx);
@@ -234,9 +205,6 @@ const setModel = (choice: Extract<PanelIntent, { type: "setModel" }>["model"], c
     pendingModels.set(threadId, next);
     yield* Effect.logInfo("Model changed", { plan, instanceId: next.instanceId, model: next.model });
   });
-
-// ---------------------------------------------------------------------------------------------------
-// Attachments and context
 
 const uploadImage = (intent: Extract<PanelIntent, { type: "uploadImage" }>, ctx: PanelContext) =>
   Effect.gen(function* () {
@@ -259,10 +227,6 @@ const uploadImage = (intent: Extract<PanelIntent, { type: "uploadImage" }>, ctx:
     ),
   );
 
-/**
- * Attaches the active editor: a selection (or an unsaved buffer) is uploaded as a text file and sent as a
- * file record; otherwise the file itself is sent as a mention by path, which the agent reads in place.
- */
 const attachEditor = (ctx: PanelContext) =>
   Effect.gen(function* () {
     const editor = vscode.window.activeTextEditor;
@@ -280,14 +244,12 @@ const attachEditor = (ctx: PanelContext) =>
     yield* composerEvent(ctx, { kind: "context", context: { kind: "file", attachmentId, name: label, mimeType: "text/plain", sizeBytes: bytes.byteLength, label } });
   });
 
-/** Answers a secret card. The values go straight to T3; nothing here logs them. */
 const answerSecret = (requestId: string, values: Readonly<Record<string, string>>, ctx: PanelContext) =>
   Effect.gen(function* () {
     const threadId = yield* currentThread(ctx);
     const projection = yield* projectionOf(threadId);
     const item = projection.turnItems.find((i) => i.id === requestId);
     const fields = item && item.type === "secret_request" && "fields" in item ? item.fields : undefined;
-    // Unknown item: the panel's convention (one field named "secret" means a plain secret request).
     const hasFields = fields !== undefined ? fields.length > 0 : !(Object.keys(values).length === 1 && "secret" in values);
     yield* answerSecretRequest(secretAnswer(threadId, requestId, values, hasFields));
     yield* Effect.logInfo("Secret request answered", { requestId });

@@ -1,5 +1,3 @@
-// Panel intents for the editor features: links (Simple Browser for local dev servers) and the thread's
-// pull request (link, watch checks, sync). Returns null for intents this module doesn't handle.
 import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
 import * as SubscriptionRef from "effect/SubscriptionRef";
@@ -13,14 +11,12 @@ import { Connection } from "../../t3/connection.ts";
 import type { Threads } from "../../t3/threads.ts";
 import { Shell } from "../../t3/shell.ts";
 
-/** A PR action that can't go ahead; the message is shown in the panel. */
 class PullRequestActionError extends Data.TaggedError("PullRequestActionError")<{ readonly reason: string }> {
   override get message() {
     return this.reason;
   }
 }
 
-/** The thread and its project from the shell, or a failure the panel shows. */
 const threadAndProject = (threadId: string) =>
   Effect.gen(function* () {
     const shell = yield* SubscriptionRef.get((yield* Shell).state);
@@ -76,8 +72,6 @@ export function editorIntent(intent: PanelIntent, _ctx: PanelContext): Effect.Ef
         );
       });
     case "syncPullRequest":
-      // T3 re-reads the PR from its host (pullRequests.invalidate requests a sync); the new snapshot
-      // arrives on the shell stream.
       return Effect.gen(function* () {
         const { thread, link } = yield* currentLink(intent.threadId);
         const connection = yield* Connection;

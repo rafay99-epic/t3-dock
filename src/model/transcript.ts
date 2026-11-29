@@ -1,15 +1,3 @@
-// T3 turn items -> our transcript rows (src/panel/protocol.ts TranscriptRow). Our own rules, written for
-// a narrow sidebar; T3 web is the reference for what matters, not for how. Pure apart from reading the
-// host's attachment URL cache in `transcriptRows`; tested over real thread snapshots (test/transcript*).
-//
-// Rules:
-// - Consecutive work (commands, edits, reads, searches, tool calls, and the thinking between them) folds
-//   into one `work` row with a plain-English summary. Live work is open, finished work folded, failed
-//   work stays open (`defaultOpen`).
-// - Consecutive subagent items become one `agents` row (cards from src/model/agents.ts).
-// - When a run ends, a `turn` row ("Worked for 4m") goes above its final answer and folds the rows that
-//   led there (`foldedIds`). User messages, dividers, warnings, live agents and anything waiting on the
-//   user never fold.
 import * as DateTime from "effect/DateTime";
 import type { OrchestrationV2Run, OrchestrationV2ThreadProjection } from "@t3tools/contracts";
 import type { TranscriptRow, WorkEntryView } from "../panel/protocol.ts";
@@ -25,17 +13,13 @@ export { workSummary } from "./transcript/work.ts";
 type Projection = OrchestrationV2ThreadProjection;
 
 export interface TranscriptOptions {
-  /** Signed attachment URLs (defaults to none in `buildTranscript`, the host cache in `transcriptRows`). */
   readonly urls?: AttachmentUrls;
-  /** The shell, so agent cards can show child thread state and agents with no visible item. */
   readonly shell?: ShellState | null;
 }
 
-/** A row plus what the folding pass needs to know about it. */
 interface Built {
   readonly row: TranscriptRow;
   readonly runId: string | null;
-  /** May fold into its turn's "Worked for" line. */
   readonly foldable: boolean;
 }
 
@@ -44,12 +28,10 @@ const ENDED_RUN: ReadonlySet<OrchestrationV2Run["status"]> = new Set(["completed
 
 const itemAt = (item: Item) => DateTime.toEpochMillis(item.startedAt ?? item.updatedAt);
 
-/** The host's rows for a thread: `buildTranscript` with the attachment URLs signed so far. */
 export function transcriptRows(projection: Projection, options: TranscriptOptions = {}): TranscriptRow[] {
   return buildTranscript(projection, { urls: attachmentUrls, ...options });
 }
 
-/** Rows for a thread's visible turn items, in order. */
 export function buildTranscript(projection: Projection, options: TranscriptOptions = {}): TranscriptRow[] {
   const runs = new Map(projection.runs.map((run) => [run.id as string, run]));
   const isLive = (runId: string | null) => {
@@ -82,7 +64,6 @@ export function buildTranscript(projection: Projection, options: TranscriptOptio
     const live = isLive(runId);
     const entries = group.flatMap((item) => workEntry(item, live) ?? []).map((entry) => withEditStats(entry, runId, group, editStats));
     if (!entries.some((e) => e.kind !== "thought")) {
-      // Thinking alone: one reasoning row ("Thought for 12s").
       const thoughts = group.filter((i): i is ItemOf<"reasoning"> => i.type === "reasoning");
       const durations = thoughts.map((t) => span(t.startedAt, t.completedAt));
       const streaming = live && thoughts.some((t) => t.streaming || t.status === "running");
@@ -164,7 +145,6 @@ export function buildTranscript(projection: Projection, options: TranscriptOptio
         push(Items.assistantRow(item, at, live, ctx), runId, true);
         break;
       case "dynamic_tool": {
-        // send_to_user: the agent showed the user a message mid-run.
         const message = typeof item.input === "object" && item.input !== null && "message" in item.input ? item.input.message : null;
         push({ kind: "assistant", id: item.id, at, markdown: typeof message === "string" ? message : "", streaming: false }, runId, true);
         break;
@@ -233,7 +213,6 @@ export function buildTranscript(projection: Projection, options: TranscriptOptio
   return extra.length > 0 ? mergeByTime(rows, extra) : rows;
 }
 
-/** Per run: repository-relative path -> line counts, from the run's checkpoint. */
 type EditStats = ReadonlyMap<string, ReadonlyMap<string, { readonly additions: number; readonly deletions: number }>>;
 
 function checkpointEditStats(projection: Projection): EditStats {
@@ -245,10 +224,6 @@ function checkpointEditStats(projection: Projection): EditStats {
   return stats;
 }
 
-/**
- * Line counts for an edit T3 sent without them: the run's checkpoint counts for that file, used only
- * when the run edits the file once (otherwise every edit would show the run's total).
- */
 function withEditStats(entry: WorkEntryView, runId: string | null, group: readonly Item[], stats: EditStats): WorkEntryView {
   if (entry.kind !== "edit" || entry.additions + entry.deletions > 0 || runId === null) return entry;
   const files = stats.get(runId);
@@ -260,10 +235,6 @@ function withEditStats(entry: WorkEntryView, runId: string | null, group: readon
   return edits === 1 ? { ...entry, additions: match[1].additions, deletions: match[1].deletions } : entry;
 }
 
-/**
- * Files changed: the distinct files the rows' edits touched, and for a run's final answer at least its
- * checkpoint's count. Only the final answer offers the run's diff (it needs a ready checkpoint).
- */
 function filesChanged(projection: Projection, run: OrchestrationV2Run, rows: readonly Built[], final: boolean): { count: number; diffable: boolean } {
   const edited = new Set<string>();
   for (const { row } of rows) if (row.kind === "work") for (const e of row.entries) if (e.kind === "edit" && e.status !== "failed") edited.add(e.path);
@@ -274,7 +245,6 @@ function filesChanged(projection: Projection, run: OrchestrationV2Run, rows: rea
   return { count, diffable: checkpoint?.status === "ready" && count > 0 };
 }
 
-/** A run's rows split at user messages: a steer mid-run starts a new answer, so it gets its own fold. */
 function segments(rows: readonly Built[]): Built[][] {
   const parts: Built[][] = [[]];
   for (const entry of rows) {
@@ -284,11 +254,6 @@ function segments(rows: readonly Built[]): Built[][] {
   return parts.filter((p) => p.length > 0);
 }
 
-/**
- * Inserts a `turn` row for every ended run, just above its final answer (or after its last row), and
- * lists the rows it folds. A run steered mid-way gets one per answer; only the last carries the run's
- * duration and diff. Answers with nothing to fold, no file changes and a clean end get no row.
- */
 function foldTurns(built: readonly Built[], projection: Projection, runs: ReadonlyMap<string, OrchestrationV2Run>): TranscriptRow[] {
   const byRun = new Map<string, Built[]>();
   for (const entry of built) {
@@ -297,7 +262,6 @@ function foldTurns(built: readonly Built[], projection: Projection, runs: Readon
     if (list) list.push(entry);
     else byRun.set(entry.runId, [entry]);
   }
-  /** Row id -> the turn row to insert before it ("before") or after it ("after"). */
   const before = new Map<string, TranscriptRow>();
   const after = new Map<string, TranscriptRow>();
   for (const [runId, runRows] of byRun) {

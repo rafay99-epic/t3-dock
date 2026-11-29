@@ -1,6 +1,3 @@
-// ESLint flat config. Type-aware typescript-eslint over every TS project (src + test, webview, eslint),
-// React hooks rules for the panel, and our own rules from eslint/plugin.ts (t3dock/*). vendor/ is T3's
-// code and is never linted. .css files are checked by scripts/check-css.mjs (`pnpm lint` runs both).
 import { defineConfig, globalIgnores } from "eslint/config";
 import reactHooks from "eslint-plugin-react-hooks";
 import tseslint from "typescript-eslint";
@@ -9,18 +6,17 @@ import t3dock from "./eslint/plugin.ts";
 export default defineConfig(
   globalIgnores(["vendor/**", "out/**", "eslint/fixture/**", "**/*.vsix"]),
 
-  // Everything we write, TS or JS.
   {
     files: ["**/*.{ts,tsx,mjs,cjs,js}"],
     plugins: { t3dock },
     linterOptions: { reportUnusedDisableDirectives: "error" },
     rules: {
+      "t3dock/no-comments": "error",
       "t3dock/no-em-dash": "error",
       "t3dock/no-inner-html": "error",
     },
   },
 
-  // TypeScript, type-aware. Each file is checked against its nearest tsconfig (projectService).
   {
     files: ["**/*.{ts,tsx}"],
     languageOptions: {
@@ -40,7 +36,6 @@ export default defineConfig(
     },
   },
 
-  // Extension host.
   {
     files: ["src/**/*.ts"],
     rules: {
@@ -55,7 +50,6 @@ export default defineConfig(
     rules: { "t3dock/no-full-transcript-post": "error" },
   },
 
-  // Panel (webview).
   {
     files: ["webview/**/*.{ts,tsx}"],
     plugins: { "react-hooks": reactHooks },

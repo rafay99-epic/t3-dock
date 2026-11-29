@@ -1,6 +1,3 @@
-// Panel intents for the agents features: stop a subagent, the family overlay, hand off to another model
-// (delegated_task.request), send to several models (launchThread per model), fork / side chat / merge
-// back, and Add project. Returns null for intents this module doesn't handle.
 import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -26,7 +23,6 @@ import { Threads } from "../../t3/threads.ts";
 import type { ModelPick, PanelIntent } from "../protocol.ts";
 import { newCommandId, type PanelContext } from "../intents.ts";
 
-/** An agents action that can't run in the current state (no thread open, no run to attach to...). */
 export class AgentActionUnavailable extends Data.TaggedError("AgentActionUnavailable")<{ readonly reason: string }> {
   override get message() {
     return this.reason;
@@ -34,7 +30,6 @@ export class AgentActionUnavailable extends Data.TaggedError("AgentActionUnavail
 }
 
 const LIVE_RUN = new Set(["queued", "preparing", "starting", "running", "waiting"]);
-/** Client-made commands say who made them; the panel is a user-facing client like T3 web. */
 const BY_USER = { createdBy: "user", creationSource: "web" } as const;
 
 const openThreadId = (ctx: PanelContext) =>
@@ -42,7 +37,6 @@ const openThreadId = (ctx: PanelContext) =>
     Effect.flatMap((id) => (id === null ? Effect.fail(new AgentActionUnavailable({ reason: "No thread is open" })) : Effect.succeed(id))),
   );
 
-/** The open thread's projection, from the panel's live subscription. */
 const openProjection = (ctx: PanelContext) =>
   Effect.gen(function* () {
     const threadId = yield* openThreadId(ctx);
@@ -52,7 +46,6 @@ const openProjection = (ctx: PanelContext) =>
     return state.projection;
   });
 
-/** Dispatches one orchestration command; a server refusal becomes CommandRejected. */
 const dispatch = (command: OrchestrationV2Command) =>
   Effect.gen(function* () {
     const connection = yield* Connection;
@@ -72,13 +65,10 @@ const titleSeed = (text: string, max = 60) => {
   return line.length > max ? `${line.slice(0, max - 3)}...` : line || "New thread";
 };
 
-/** Last path segment of a model slug ("hub/x/glm-5.3-flash" -> "glm-5.3-flash"). */
 const shortModel = (model: string) => model.split("/").at(-1) ?? model;
 
-/** Adds an open folder as a T3 project (projects.mutate project.create); the shell stream then updates the scope. */
 function addProject(path: string, ctx: PanelContext) {
   return Effect.gen(function* () {
-    // The path comes from the panel: only folders open in this window may be added.
     const open = (vscode.workspace.workspaceFolders ?? []).map((f) => f.uri.fsPath);
     if (!open.includes(path)) return yield* new AgentActionUnavailable({ reason: "Only a folder open in this window can be added" });
     const connection = yield* Connection;
@@ -101,10 +91,8 @@ function stopSubagent(subagentId: string, ctx: PanelContext) {
   });
 }
 
-/** How long the family waits for a parent's snapshot (for its subagents' status) before going without. */
 const PARENT_SNAPSHOT_WAIT = "3 seconds";
 
-/** A thread's subagent records from its live snapshot, or none if it doesn't arrive in time. */
 const subagentRecords = (threadId: string) =>
   Effect.gen(function* () {
     const threads = yield* Threads;
@@ -117,10 +105,6 @@ const subagentRecords = (threadId: string) =>
     return Option.flatten(loaded).pipe(Option.match({ onNone: () => [], onSome: (s) => s.projection?.subagents ?? [] }));
   }).pipe(Effect.scoped);
 
-/**
- * Fetches the open thread's family and posts it for the Agents overlay. Reads only: the family, plus
- * the snapshots of threads that have provider subagents, whose status only their parent records.
- */
 function sendFamily(ctx: PanelContext) {
   return Effect.gen(function* () {
     const threadId = yield* openThreadId(ctx);
@@ -132,7 +116,6 @@ function sendFamily(ctx: PanelContext) {
   });
 }
 
-/** Hands a task to another model as a delegated thread of the open thread's current (else latest) run. */
 function delegateTask(intent: Extract<PanelIntent, { type: "delegateTask" }>, ctx: PanelContext) {
   return Effect.gen(function* () {
     const projection = yield* openProjection(ctx);
@@ -163,17 +146,10 @@ export interface LaunchSeveralInput {
   readonly text: string;
   readonly models: readonly ModelPick[];
   readonly runtimeMode?: RuntimeMode;
-  /** Defaults to a fresh worktree per model from `baseRef` ("HEAD"), so siblings don't edit the same files. */
   readonly workspaceStrategy?: OrchestrationV2ThreadLaunchWorkspaceStrategy;
   readonly baseRef?: string;
 }
 
-/**
- * "Send to several models" (the writing agent's hook): one prompt launches one thread per model
- * (orchestration.launchThread each), siblings titled "<prompt> · <model>". Launches run in parallel;
- * a model that fails is logged and the rest still launch. Fails only when none launched. Returns the
- * new thread ids in model order.
- */
 export function launchSeveral(input: LaunchSeveralInput) {
   return Effect.gen(function* () {
     const connection = yield* Connection;
@@ -214,7 +190,6 @@ export function launchSeveral(input: LaunchSeveralInput) {
   });
 }
 
-/** sendToModels from the panel: the project is the open thread's, else the panel's scope. Opens the first sibling. */
 function sendToModels(intent: Extract<PanelIntent, { type: "sendToModels" }>, ctx: PanelContext) {
   return Effect.gen(function* () {
     const shell = yield* SubscriptionRef.get((yield* Shell).state);
@@ -236,7 +211,6 @@ function sendToModels(intent: Extract<PanelIntent, { type: "sendToModels" }>, ct
   });
 }
 
-/** Forks the open thread at a run (or its latest stable point), optionally as a side chat, and opens the fork. */
 function forkThread(intent: Extract<PanelIntent, { type: "forkThread" }>, ctx: PanelContext) {
   return Effect.gen(function* () {
     const projection = yield* openProjection(ctx);
@@ -256,7 +230,6 @@ function forkThread(intent: Extract<PanelIntent, { type: "forkThread" }>, ctx: P
   });
 }
 
-/** Merges the open side chat back into the thread it came from, then opens that thread. */
 function mergeBack(ctx: PanelContext) {
   return Effect.gen(function* () {
     const threadId = yield* openThreadId(ctx);
@@ -283,8 +256,6 @@ export function agentsIntent(intent: PanelIntent, ctx: PanelContext): Effect.Eff
     case "stopSubagent":
       return stopSubagent(intent.subagentId, ctx);
     case "openFamily":
-      // In the background: it can wait on a parent's snapshot, and the intent queue mustn't. A read, so
-      // a failure is only logged (the overlay keeps its last family).
       return sendFamily(ctx).pipe(
         Effect.catchCause((cause) => Effect.logWarning("Couldn't load the thread family", cause)),
         Effect.forkChild,

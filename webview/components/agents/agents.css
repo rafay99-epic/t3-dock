@@ -1,13 +1,6 @@
-/* Agents: cards and groups in the transcript, the Agents header button and family overlay, hand-off
-   form, turn actions, several-models picker. Theme variables only. Status icons are tinted by
-   `.status-*` (panel.css); status words use the warning/error list text colors. Motion (80ms color
-   transitions, the overlay's one-shot entry) only runs with prefers-reduced-motion: no-preference. */
-
-/* Status words: needs input and failed read as text, so they use the AA list foregrounds. */
 .agent-status[data-status="waiting"] { color: var(--warn-fg); }
 .agent-status[data-status="failed"] { color: var(--error-fg); }
 
-/* Cards */
 .agents-group { display: flex; flex-direction: column; gap: 2px; }
 .agents-head { display: flex; align-items: center; gap: 6px; padding: 2px 4px; border-radius: 4px; text-align: left; min-height: 24px; }
 .agents-head:hover { background: var(--hover); }
@@ -20,10 +13,6 @@
 .agent-provider { flex: none; display: inline-grid; place-items: center; width: 16px; height: 18px; }
 .agent-providers .provider-icon, .agent-provider .provider-icon { width: 16px; height: 16px; font-size: 16px; color: var(--muted); }
 
-/* A card with a child thread: the open button's ::before covers the whole card, so the timer column and
-   chevron are part of the target, while Stop or Review sits above it. The right column (timer, then
-   Stop/Review) keeps every timer on one right edge. Cards without a child, or showing Review, keep a
-   blank chevron slot. */
 .agent-card { position: relative; display: flex; align-items: flex-start; border: 1px solid var(--vscode-contrastBorder, var(--border)); border-radius: var(--radius); }
 .agent-card[data-status="running"] { border-color: color-mix(in srgb, var(--running) 45%, var(--border)); }
 .agent-card[data-status="waiting"] { border-color: color-mix(in srgb, var(--attention) 55%, var(--border)); }
@@ -46,12 +35,10 @@ button.agent-open:focus-visible { outline: none; }
 .agent-go { flex: none; color: var(--muted); align-self: center; margin-right: 6px; }
 .agent-action { position: relative; height: 22px; padding: 0 8px; font-size: var(--fs-meta); }
 
-/* Header button: `button.icon` would fix the width and wrap the count under the icon. */
 button.icon.agents-button { width: auto; min-width: 22px; padding: 0 4px; display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
 button.icon.agents-button.live { color: var(--running); }
 .agents-count { font-size: var(--fs-meta); font-variant-numeric: tabular-nums; }
 
-/* Family overlay */
 .family-overlay {
   position: fixed;
   inset: 0;
@@ -66,7 +53,6 @@ button.icon.agents-button.live { color: var(--running); }
 .family-row:active:not(:disabled) { background: var(--vscode-list-inactiveSelectionBackground); }
 .family-row:focus-visible { outline: 2px solid var(--focus); outline-offset: -1px; }
 .family-row:disabled { cursor: default; }
-/* Current row: inactive selection colors, so status icons (the blue spinner) keep their contrast. */
 .family-row.current { background: var(--vscode-list-inactiveSelectionBackground); color: var(--vscode-list-inactiveSelectionForeground, var(--fg)); }
 .family-row > .codicon { flex: none; }
 .family-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
@@ -77,10 +63,8 @@ button.icon.agents-button.live { color: var(--running); }
 .family-overlay .bar h1 { min-width: 0; }
 .family-overlay .bar button { flex: none; }
 .family-actions { flex: none; display: flex; flex-wrap: wrap; gap: 6px; padding: 6px 8px; border-top: 1px solid var(--border); }
-/* Short labels and 8px padding keep all four actions (side chat: Merge back first) on one row at 420px. */
 .family-actions .family-action { display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px; }
 
-/* Hand-off form */
 .handoff { flex: 1 1 100%; display: flex; flex-direction: column; gap: 8px; padding: 2px 0; }
 .handoff-field { display: flex; flex-direction: column; gap: 3px; font-size: var(--fs-small); color: var(--muted); }
 .handoff-task, .handoff-model {
@@ -91,7 +75,6 @@ button.icon.agents-button.live { color: var(--running); }
   border-radius: 2px;
 }
 .handoff-task { resize: vertical; min-height: 54px; padding: 4px 6px; color: var(--input-fg); background: var(--input-bg); border: 1px solid var(--input-border); }
-/* Model select: native arrow hidden, a 12px codicon chevron drawn over the right padding. */
 .handoff-select { position: relative; display: flex; align-items: center; color: var(--muted); }
 .handoff-select > .codicon { position: absolute; right: 6px; font-size: 12px; pointer-events: none; }
 .handoff-select:hover { color: var(--fg); }
@@ -107,24 +90,19 @@ button.icon.agents-button.live { color: var(--running); }
 .handoff-task:focus, .handoff-model:focus { outline: 1px solid var(--focus); outline-offset: -1px; }
 .handoff-buttons { display: flex; justify-content: flex-start; align-items: center; gap: 8px; }
 
-/* Turn actions: visible at rest, full strength on hover or keyboard focus. */
 .turn-actions { display: inline-flex; gap: 2px; }
 .turn-actions button.icon { opacity: 0.75; }
 .turn-actions:hover button.icon, .turn-actions:focus-within button.icon { opacity: 1; }
 
-/* Several models */
 .several-models { border: 1px solid var(--border); border-radius: var(--radius); margin: 0; padding: 4px 8px 6px; display: flex; flex-direction: column; gap: 2px; }
 .several-models legend { padding: 0 4px; font-size: var(--fs-meta); color: var(--muted); }
 .several-group { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; }
 .several-provider { width: 100%; font-size: var(--fs-meta); color: var(--muted); }
 .several-option { display: inline-flex; align-items: center; gap: 4px; }
 
-/* High contrast: hover uses the theme's contrast border. Card status borders, family row hover and the
-   current row live in panel.css's high contrast block. */
 body.vscode-high-contrast .agents-head:hover,
 body.vscode-high-contrast .agent-card:has(> button.agent-open:hover) { outline: 1px dashed var(--vscode-contrastActiveBorder, transparent); outline-offset: -1px; }
 
-/* Motion */
 @media (prefers-reduced-motion: no-preference) {
   .agents-head, .agent-card, .family-row { transition: background-color 80ms linear, color 80ms linear; }
   .turn-actions button.icon { transition: opacity 80ms linear, background-color 80ms linear, color 80ms linear; }

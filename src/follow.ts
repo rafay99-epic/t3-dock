@@ -3,15 +3,8 @@ import * as vscode from "vscode";
 const IGNORED = /[\\/](node_modules|\.git|dist|build|out|\.next|\.turbo|\.expo|coverage|_generated|\.DS_Store)([\\/]|$)/;
 const MAX_BYTES = 1_000_000;
 const HIGHLIGHT_MS = 2500;
-/** After the user types or clicks in an editor, hold agent edits back for this long. */
 const USER_IDLE_MS = 4000;
 
-/**
- * Follow mode: when a workspace file changes on disk (the agent wrote it), open it
- * without stealing focus, scroll to the changed lines and flash them. Edits saved
- * from the editor itself and changes while no T3 turn is running (formatters, git, builds) are
- * skipped; while you're typing, the latest change waits until you pause.
- */
 export function startFollow(targetColumn: () => vscode.ViewColumn, agentActive: () => boolean): vscode.Disposable {
   const snapshots = new Map<string, string>();
   const savedByEditor = new Map<string, number>();
@@ -32,7 +25,6 @@ export function startFollow(targetColumn: () => vscode.ViewColumn, agentActive: 
   vscode.workspace.textDocuments.forEach(remember);
 
   const show = async (uri: vscode.Uri) => {
-    // While you're typing, hold the change and show the latest one once you pause.
     const idleIn = USER_IDLE_MS - (Date.now() - lastUserActivity);
     if (idleIn > 0) {
       clearTimeout(timer);
@@ -62,7 +54,6 @@ export function startFollow(targetColumn: () => vscode.ViewColumn, agentActive: 
     setTimeout(() => editor.setDecorations(decoration, []), HIGHLIGHT_MS);
   };
 
-  // Agents write many files in a burst; only follow the last one.
   const onDiskChange = (uri: vscode.Uri) => {
     if (IGNORED.test(uri.fsPath) || !agentActive()) return;
     const saved = savedByEditor.get(uri.fsPath);
@@ -92,7 +83,6 @@ export function startFollow(targetColumn: () => vscode.ViewColumn, agentActive: 
   );
 }
 
-/** First and last changed line in `after`, by trimming the common prefix and suffix. */
 export function changedLines(before: string, after: string): { start: number; end: number } {
   const a = before.split("\n");
   const b = after.split("\n");
@@ -104,7 +94,6 @@ export function changedLines(before: string, after: string): { start: number; en
     endA--;
     endB--;
   }
-  // Pure deletion: point at the line where content was removed.
   const clampedStart = Math.min(start, b.length - 1);
   return { start: clampedStart, end: Math.max(clampedStart, endB) };
 }

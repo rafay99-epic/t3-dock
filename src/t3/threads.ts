@@ -1,6 +1,3 @@
-// Open threads: one shared subscription per thread while anything watches it (an RcMap), reduced with
-// T3's own thread stream reducer. Opening asks for a bounded snapshot (the latest turns only); older
-// turns load a page at a time through T3's history route ("Load earlier turns").
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -18,14 +15,11 @@ import { fetchHistoryPage } from "./http.ts";
 export class Threads extends Context.Service<
   Threads,
   {
-    /** The live state of a thread, held open for the calling scope. */
     readonly watch: (threadId: string) => Effect.Effect<SubscriptionRef.SubscriptionRef<ThreadStreamState>, never, Scope.Scope>;
-    /** Loads the next page of older turns into a watched thread. No-op when fully loaded. */
     readonly loadOlder: (threadId: string) => Effect.Effect<void, unknown>;
   }
 >()("t3dock/Threads") {}
 
-/** Keeps a thread open this long after the last watcher leaves, so flipping back is instant. */
 const IDLE_TTL = "30 seconds";
 
 export const threadsLayer = Layer.effect(

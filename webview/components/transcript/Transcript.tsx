@@ -1,8 +1,3 @@
-// The transcript: a virtualized list (only rows near the viewport are mounted; heights are measured and
-// remembered), pinned to the bottom while you're at the bottom, with "Load earlier turns" at the top
-// that keeps your place when older turns land. Rows a folded turn covers ("Worked for 4m") are skipped.
-// The list itself isn't a live region (virtualized rows mount and unmount as you scroll); one status line
-// beside it announces new replies and requests as they arrive.
 import { memo, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { TranscriptRow } from "../../../src/panel/protocol.ts";
 import { send } from "../../bridge.ts";
@@ -11,14 +6,10 @@ import { turnOpenByDefault } from "./Lines.tsx";
 import { Row } from "./Row.tsx";
 import { useToggles } from "./uiState.ts";
 
-/** Within this many pixels of the bottom counts as "at the bottom" (new rows keep it pinned). */
 const STICK_PX = 40;
-/** Height assumed for a row until it's measured. */
 const ESTIMATE_PX = 64;
-/** Rows mounted beyond the viewport, above and below. */
 const BUFFER_PX = 900;
 
-/** Row ids in order, minus the rows folded under a collapsed turn summary. */
 export function visibleIds(order: readonly string[], rows: ReadonlyMap<string, TranscriptRow>, isOpen: (row: Extract<TranscriptRow, { kind: "turn" }>) => boolean): string[] {
   const hidden = new Set<string>();
   for (const id of order) {
@@ -28,7 +19,6 @@ export function visibleIds(order: readonly string[], rows: ReadonlyMap<string, T
   return hidden.size === 0 ? [...order] : order.filter((id) => !hidden.has(id));
 }
 
-/** Index of the first offset greater than `y` (offsets ascending), minus one: the row containing `y`. */
 function rowAt(offsets: readonly number[], y: number): number {
   let lo = 0;
   let hi = offsets.length - 1;
@@ -40,7 +30,6 @@ function rowAt(offsets: readonly number[], y: number): number {
   return lo;
 }
 
-/** What the status line says when `row` arrives at the tail, or null for rows it stays quiet about. */
 function announcement(row: TranscriptRow | undefined): string | null {
   switch (row?.kind) {
     case "assistant":
@@ -56,10 +45,6 @@ function announcement(row: TranscriptRow | undefined): string | null {
   }
 }
 
-/**
- * The announcement for rows appended after `before`'s last row (the newest that has one), or null.
- * Null too when `before`'s tail is gone: a first load or another thread, not new arrivals.
- */
 export function tailAnnouncement(before: readonly string[], after: readonly string[], rows: ReadonlyMap<string, TranscriptRow>): string | null {
   const tail = before.at(-1);
   if (tail === undefined) return null;
@@ -73,7 +58,6 @@ export function tailAnnouncement(before: readonly string[], after: readonly stri
   return null;
 }
 
-/** A mounted row in a measured wrapper. */
 const MeasuredRow = memo(function MeasuredRow({ id, observer }: { id: string; observer: ResizeObserver }) {
   const ref = useRef<HTMLLIElement>(null);
   useLayoutEffect(() => {
@@ -97,7 +81,6 @@ export function Transcript({ hasEarlier }: { hasEarlier: boolean }) {
 
   const scroller = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLUListElement>(null);
-  // Measured row heights: the ref is what the observer reads and writes; the state copy drives renders.
   const heights = useRef(new Map<string, number>());
   const [measured, setMeasured] = useState<ReadonlyMap<string, number>>(heights.current);
   const atBottom = useRef(true);
@@ -105,7 +88,6 @@ export function Transcript({ hasEarlier }: { hasEarlier: boolean }) {
   const [viewport, setViewport] = useState({ top: 0, height: 800 });
   const [loading, setLoading] = useState(false);
 
-  /** Keeps the rendered window in step with the real scroll position. */
   const syncViewport = () => {
     const el = scroller.current;
     if (!el) return;
@@ -129,7 +111,6 @@ export function Transcript({ hasEarlier }: { hasEarlier: boolean }) {
           if (height === before && heights.current.has(id)) continue;
           heights.current.set(id, height);
           changed = true;
-          // A row above the viewport changed size: shift by the same amount so the reader stays put.
           if (el && !atBottom.current && target.offsetTop + before <= el.scrollTop) above += height - before;
         }
         if (el && above !== 0) el.scrollTop += above;
@@ -138,7 +119,6 @@ export function Transcript({ hasEarlier }: { hasEarlier: boolean }) {
   );
   useLayoutEffect(() => () => observer.disconnect(), [observer]);
 
-  // Prefix sums of row heights: offsets[i] is where row i starts; the last entry is the total.
   const offsets = useMemo(() => {
     const out = new Array<number>(ids.length + 1);
     let y = 0;
@@ -157,7 +137,6 @@ export function Transcript({ hasEarlier }: { hasEarlier: boolean }) {
   const padTop = offsets[start] ?? 0;
   const padBottom = total - (offsets[end] ?? total);
 
-  // Announce rows that land at the tail. Written straight to the node: no render for a screen reader line.
   const status = useRef<HTMLDivElement>(null);
   const announcedOrder = useRef(order);
   useLayoutEffect(() => {
@@ -172,19 +151,14 @@ export function Transcript({ hasEarlier }: { hasEarlier: boolean }) {
   useLayoutEffect(() => {
     const el = scroller.current;
     if (!el) return;
-    // An empty list is a new (or reset) thread: start pinned to the bottom.
     if (order.length === 0) atBottom.current = true;
     const orderChanged = lastOrder.current !== order;
     lastOrder.current = order;
     if (fromBottom.current !== null && orderChanged) {
-      // Older turns landed above: keep the reader's place.
       el.scrollTop = el.scrollHeight - fromBottom.current;
       fromBottom.current = null;
       setLoading(false);
     } else if (atBottom.current) el.scrollTop = el.scrollHeight;
-    // No viewport sync here: moving scrollTop fires a scroll event, which syncs on the next frame.
-    // Syncing inside this effect could chain renders while unmeasured rows settle.
-    // total: rerun when row heights change too, to stay pinned while rows are measured.
   }, [order, total]);
 
   const loadEarlier = () => {

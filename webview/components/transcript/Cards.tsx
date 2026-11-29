@@ -1,7 +1,3 @@
-// Cards for things that need the user: approvals, questions, secret requests, and plans. They send the
-// existing intents (respondApproval, answerQuestion, answerSecret); keys 1 to 9 pick an option.
-// Pending cards are labelled groups (the transcript's status line announces them once); resolved ones go
-// quiet: muted title, clamped detail, a tinted status icon.
 import { useState, type KeyboardEvent } from "react";
 import type { ApprovalOptionView, QuestionView, TranscriptRow } from "../../../src/panel/protocol.ts";
 import { send } from "../../bridge.ts";
@@ -9,17 +5,12 @@ import { Markdown } from "../markdown/Markdown.tsx";
 
 type Row<K extends TranscriptRow["kind"]> = Extract<TranscriptRow, { kind: K }>;
 
-/** The digit key pressed (1 to 9) as an index, or null. Ignored while typing in a field. */
 function digitIndex(e: KeyboardEvent): number | null {
   if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return null;
   if (e.metaKey || e.ctrlKey || e.altKey || !/^[1-9]$/.test(e.key)) return null;
   return Number(e.key) - 1;
 }
 
-/**
- * A resolved card's status line: icon (with its tint class) and word. Expired and closed share the muted
- * circle-slash (both mean no longer answerable); declined keeps an untinted one.
- */
 type Resolution = { readonly icon: string; readonly text: string };
 const EXPIRED: Resolution = { icon: "circle-slash muted", text: "Expired" };
 
@@ -42,7 +33,6 @@ const DEFAULT_APPROVAL_OPTIONS: readonly ApprovalOptionView[] = [
   { decision: "decline", label: "Deny" },
 ];
 
-/** Approve options first (the first one is the primary button), Deny last. Digit keys follow this order. */
 const approvalOrder = (options: readonly ApprovalOptionView[]) => [...options.filter((o) => o.decision !== "decline"), ...options.filter((o) => o.decision === "decline")];
 
 export function ApprovalCard({ row }: { row: Row<"approval"> }) {
@@ -87,10 +77,8 @@ export function ApprovalCard({ row }: { row: Row<"approval"> }) {
   );
 }
 
-/** Single-select marks, unpicked then picked. Multi select draws its own box (codicons have no empty checkbox). */
 const RADIO_ICON = ["circle-large-outline", "pass-filled"] as const;
 
-/** Arrow keys in a single-select group: focus the next or previous option (wrapping) and pick it. */
 function moveRadio(e: KeyboardEvent<HTMLDivElement>, onPick: (label: string) => void, labels: readonly string[]) {
   const step = e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0;
   if (step === 0) return;
@@ -104,15 +92,10 @@ function moveRadio(e: KeyboardEvent<HTMLDivElement>, onPick: (label: string) => 
   onPick(label);
 }
 
-/**
- * One question: options as radios (single select) or checkboxes (multi), plus a typed answer when the
- * agent allows it. `keyed`: this is the question digit keys pick for, so its options show their key.
- */
 function QuestionBlock({ question, value, keyed, onChange, onPick }: { question: QuestionView; value: readonly string[]; keyed: boolean; onChange: (next: readonly string[]) => void; onPick: (label: string) => void }) {
   const [custom, setCustom] = useState("");
   const chosen = new Set(value);
   const [unpickedIcon, pickedIcon] = RADIO_ICON;
-  // Single select uses a roving tab stop: the picked option (or the first) is the one Tab lands on.
   const tabStop = Math.max(question.options.findIndex((o) => chosen.has(o.label)), 0);
   return (
     <div className="question">
@@ -175,7 +158,6 @@ function QuestionBlock({ question, value, keyed, onChange, onPick }: { question:
   );
 }
 
-/** Why a card's primary button is disabled, shown beside it (the button also carries it as its title). */
 const CardHint = ({ hint }: { hint: string | null }) => (hint ? <span className="card-hint">{hint}</span> : null);
 
 export function QuestionCard({ row }: { row: Row<"question"> }) {
@@ -191,7 +173,6 @@ export function QuestionCard({ row }: { row: Row<"question"> }) {
   const submit = () => {
     if (!complete) return;
     setSent(true);
-    // Multi-select questions answer with a list, single-select with one label (T3's answer shape).
     send({ type: "answerQuestion", requestId: row.requestId, answers: Object.fromEntries(row.questions.map((q) => [q.id, q.multiSelect ? [...(picks[q.id] ?? [])] : (picks[q.id]?.[0] ?? "")])) });
   };
   if (!pending) {
@@ -256,7 +237,6 @@ const SECRET_STATUS: Record<"saved" | "declined" | "closed", Resolution> = {
   closed: { icon: "circle-slash muted", text: "Closed" },
 };
 
-/** A secret request: masked fields sent straight to T3. Values live only in this card until sent. */
 export function SecretCard({ row }: { row: Row<"secret"> }) {
   const [values, setValues] = useState<Readonly<Record<string, string>>>({});
   const [sent, setSent] = useState<"saved" | "declined" | null>(null);
@@ -324,7 +304,6 @@ export function SecretCard({ row }: { row: Row<"secret"> }) {
 
 const STEP_ICON = { pending: "circle-large-outline", running: "loading codicon-modifier-spin", completed: "pass-filled" } as const;
 
-/** A proposed plan (markdown) or a to-do list (steps). */
 export function PlanCard({ row }: { row: Row<"plan"> }) {
   return (
     <div className="card plan">

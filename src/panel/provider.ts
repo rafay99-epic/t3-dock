@@ -1,6 +1,3 @@
-// The chat panel (a webview view). Per resolved view, one Effect program streams the view model to the
-// panel (connection, project scope, thread list, the open thread as row patches) and handles its
-// intents. Intents are schema-decoded first; anything else is logged and dropped.
 import * as Effect from "effect/Effect";
 import * as Cause from "effect/Cause";
 import * as Fiber from "effect/Fiber";
@@ -24,7 +21,6 @@ import { Threads } from "../t3/threads.ts";
 import { decodePanelIntent, type HostToPanel, type PanelIntent } from "./protocol.ts";
 import { handleIntent, type PanelContext, type PanelSurface } from "./intents.ts";
 
-/** One render per animation frame at most while a thread streams. */
 const FRAME_MS = 16;
 
 const folders = () => (vscode.workspace.workspaceFolders ?? []).map((f) => f.uri.fsPath);
@@ -32,21 +28,17 @@ const folders = () => (vscode.workspace.workspaceFolders ?? []).map((f) => f.uri
 export class PanelProvider implements vscode.WebviewViewProvider {
   private readonly runtime: T3Runtime;
   private readonly extensionUri: vscode.Uri;
-  /** Each live panel's open-thread ref, so editor commands (notifications, palette) can open threads. */
   private readonly openRefs = new Set<SubscriptionRef.SubscriptionRef<string | null>>();
   private pendingOpen: string | null = null;
   private readonly openEmitter = new vscode.EventEmitter<string | null>();
   private readonly shown = new Map<PanelSurface, string | null>();
-  /** Fires with the thread a panel shows (null when back on the thread list). */
   readonly onDidChangeOpenThread = this.openEmitter.event;
 
-  /** The thread a visible panel shows, else any panel's, else null. */
   openThreadId(): string | null {
     for (const [view, id] of this.shown) if (view.visible && id !== null) return id;
     return [...this.shown.values()].find((id) => id !== null) ?? null;
   }
 
-  /** True when a visible panel shows this thread, so a notification would be noise. */
   isShowing(threadId: string): boolean {
     for (const [view, id] of this.shown) if (view.visible && id === threadId) return true;
     return false;
@@ -57,7 +49,6 @@ export class PanelProvider implements vscode.WebviewViewProvider {
     this.extensionUri = extensionUri;
   }
 
-  /** Shows a thread in every open panel (or the next one to open). */
   openThread(threadId: string): void {
     if (this.openRefs.size === 0) this.pendingOpen = threadId;
     for (const ref of this.openRefs) Effect.runSync(SubscriptionRef.set(ref, threadId));
@@ -67,10 +58,6 @@ export class PanelProvider implements vscode.WebviewViewProvider {
     this.attach(view);
   }
 
-  /**
-   * Opens the panel as an editor tab beside the current editor ("the other side"): the same UI, its own
-   * open thread. In Cursor this puts T3 on the right, where extensions can't add a sidebar.
-   */
   openBeside(): vscode.WebviewPanel {
     const tab = vscode.window.createWebviewPanel("t3dock.tab", "T3", { viewColumn: vscode.ViewColumn.Beside, preserveFocus: false }, {
       enableScripts: true,
@@ -105,7 +92,6 @@ export class PanelProvider implements vscode.WebviewViewProvider {
       const threads = yield* Threads;
       const post = (message: HostToPanel) => Effect.sync(() => void view.webview.postMessage(message));
 
-      // Wait for the panel's script before sending anything.
       yield* Queue.take(intents).pipe(Effect.repeat({ until: (intent) => intent.type === "ready" }));
       yield* Effect.logDebug("Panel ready");
 
@@ -139,13 +125,11 @@ export class PanelProvider implements vscode.WebviewViewProvider {
 
       yield* post({ type: "devtools", enabled: config.devtools() });
 
-      // Connection state.
       yield* SubscriptionRef.changes(connection.state).pipe(
         Stream.runForEach((state) => post({ type: "connection", state, versionNotice: null })),
         Effect.forkScoped,
       );
 
-      // Project scope and its thread list.
       let lastScope = "";
       let lastRows = "";
       yield* Stream.zipLatestAll(SubscriptionRef.changes(shell.state), SubscriptionRef.changes(workspace), SubscriptionRef.changes(chosenProject)).pipe(
@@ -168,7 +152,6 @@ export class PanelProvider implements vscode.WebviewViewProvider {
         Effect.forkScoped,
       );
 
-      // The open thread: header + row patches, coalesced to one render per frame.
       yield* SubscriptionRef.changes(openThread).pipe(
         Stream.changes,
         Stream.switchMap((threadId) =>
@@ -215,7 +198,6 @@ export class PanelProvider implements vscode.WebviewViewProvider {
         Effect.forkScoped,
       );
 
-      // Intents.
       const ctx: PanelContext = { view, chosenProject, openThread, post };
       yield* Stream.fromQueue(intents).pipe(
         Stream.runForEach((intent) =>
@@ -242,7 +224,6 @@ export class PanelProvider implements vscode.WebviewViewProvider {
       `script-src 'nonce-${nonce}'`,
       `style-src ${webview.cspSource} 'unsafe-inline'`,
       `font-src ${webview.cspSource}`,
-      // Attachment images are signed T3 URLs; the panel never opens sockets or fetches anything itself.
       `img-src ${webview.cspSource} ${server} data: blob:`,
     ].join("; ");
     return `<!doctype html>

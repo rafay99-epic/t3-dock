@@ -9,7 +9,6 @@ typedTester.run("no-floating-effect (typed)", rule, {
     `${prelude} const program = Effect.gen(function* () { yield* Effect.log("hi"); });`,
     `${prelude} const make = () => Effect.log("hi");`,
     `${prelude} on(() => Effect.runSync(Effect.log("hi")));`,
-    // A Fiber from runFork is not an Effect.
     `${prelude} Effect.runFork(Effect.log("hi"));`,
   ],
   invalid: [

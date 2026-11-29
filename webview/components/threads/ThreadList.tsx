@@ -1,5 +1,3 @@
-// This project's threads: Active first, Snoozed and Settled folded. Status is an icon plus a word,
-// never color alone; a needs-input row's icon says what it needs and its word is what to do.
 import { useState } from "react";
 import type { ProjectView, ThreadAttention, ThreadRowView } from "../../../src/panel/protocol.ts";
 import { send } from "../../bridge.ts";
@@ -9,13 +7,11 @@ import { StatusIcon } from "../icons.tsx";
 import { NewThreadComposer } from "../composer/NewThreadComposer.tsx";
 import { PullRequestChip } from "../header/PullRequestChip.tsx";
 
-/** Needs-input icon, the row's verb, and the icon's tooltip (the verb hides on narrow rows), by `attention`. */
 const NEEDS: Record<ThreadAttention, { icon: string; verb: string; title: string }> = {
   approval: { icon: "shield", verb: "approve", title: "Needs your approval" },
   question: { icon: "question", verb: "answer", title: "Has a question for you" },
   "key needed": { icon: "key", verb: "add key", title: "Needs a key" },
 };
-/** A needs-input row with no known kind. */
 const NEEDS_ANY = { icon: "bell-dot", verb: "needs you", title: "Needs you" };
 
 export function ThreadList({ project, others }: { project: ProjectView; others: readonly ProjectView[] }) {
@@ -129,10 +125,6 @@ function Row({ row }: { row: ThreadRowView }) {
 
 const needsOf = (row: ThreadRowView) => (row.attention ? NEEDS[row.attention] : NEEDS_ANY);
 
-/**
- * Decorative: the meta word (or the sr-only "unread") says the same thing. Idle rows show a dot when
- * unread and an empty slot otherwise, so the column stays aligned without a ring on every quiet row.
- */
 function RowIcon({ row }: { row: ThreadRowView }) {
   switch (row.state) {
     case "running":

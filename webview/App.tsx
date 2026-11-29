@@ -1,11 +1,9 @@
-// The panel's screens: connect, folder states, this project's threads, or an open thread.
 import { useEffect, useState } from "react";
 import { send } from "./bridge.ts";
 import { dismissError, useStore } from "./store.ts";
 import { ThreadList } from "./components/threads/ThreadList.tsx";
 import { ThreadView } from "./components/ThreadView.tsx";
 
-/** How long "Loading threads..." waits before suggesting the server may be down. */
 const SLOW_LOAD_MS = 10_000;
 
 export function App() {
@@ -65,7 +63,6 @@ export function App() {
   );
 }
 
-/** The loading state; after SLOW_LOAD_MS it points at the server and offers a retry. */
 function Loading() {
   const [slow, setSlow] = useState(false);
   useEffect(() => {

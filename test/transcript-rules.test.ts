@@ -6,8 +6,6 @@ import { OrchestrationV2RuntimeRequest, OrchestrationV2ThreadProjection, Orchest
 import { buildTranscript, workSummary } from "../src/model/transcript.ts";
 import type { TranscriptRow, WorkEntryView } from "../src/panel/protocol.ts";
 
-// The grouping and auto-collapse rules over small synthetic threads. Items are decoded from JSON with
-// T3's own schemas; the thread and run records come from a real fixture.
 const decodeProjection = Schema.decodeUnknownSync(Schema.toCodecJson(OrchestrationV2ThreadProjection));
 const decodeItem = Schema.decodeUnknownSync(Schema.toCodecJson(OrchestrationV2TurnItem));
 const decodeRequest = Schema.decodeUnknownSync(Schema.toCodecJson(OrchestrationV2RuntimeRequest));
@@ -21,7 +19,6 @@ const ofKind = <K extends TranscriptRow["kind"]>(rows: readonly TranscriptRow[],
 let ordinal = 0;
 const at = (s: number) => new Date(Date.UTC(2026, 10, 29, 12, 0, s)).toISOString();
 
-/** A turn item of `type` in run `runId`, decoded with T3's schema. */
 function item(runId: string, type: string, fields: Record<string, unknown> = {}): Item {
   const n = ++ordinal;
   return decodeItem({

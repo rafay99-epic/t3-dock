@@ -1,13 +1,8 @@
-/** What a pasted pairing link or code resolves to. `baseUrl` null = use the configured server. */
 export interface PairingTarget {
   readonly credential: string;
   readonly baseUrl: string | null;
 }
 
-/**
- * Accepts everything T3's "Create link" can hand out: a bare code, a pairing URL with the token in
- * the hash or query, a `t3code://pair?url=…` app link, or a hosted link naming the backend in `host`.
- */
 export function parsePairingInput(raw: string): PairingTarget | null {
   const value = raw.trim();
   if (!value) return null;

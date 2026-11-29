@@ -1,6 +1,3 @@
-// Uploads for the composer, the way T3 web does them: attachments.createUploadUrl signs a one-use upload
-// route, then the bytes are POSTed to baseUrl + relativeUrl with the file's content type. The panel never
-// sees the token; it hands the bytes to the host. Limits are T3's (chatAttachment.ts).
 import * as Effect from "effect/Effect";
 import {
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
@@ -21,7 +18,6 @@ const CHUNK_BYTES = 256 * 1024;
 
 export const MAX_ATTACHMENTS = PROVIDER_SEND_TURN_MAX_ATTACHMENTS;
 
-/** Why T3 would refuse this image, or null when it's fine. */
 export function imageProblem(mimeType: string, sizeBytes: number): string | null {
   if (!isImageMimeType(mimeType)) return "Only PNG, JPEG, GIF and WebP images can be attached";
   if (sizeBytes < 1) return "The image is empty";
@@ -36,7 +32,6 @@ export interface Upload {
   readonly bytes: Uint8Array;
 }
 
-/** The createUploadUrl payload, or the reason T3 would refuse it. */
 export function uploadRequest(upload: Upload): AttachmentCreateUploadUrlInput | string {
   const name = upload.name.trim().slice(0, 255) || (upload.kind === "image" ? "image" : "file");
   const sizeBytes = upload.bytes.byteLength;
@@ -50,7 +45,6 @@ export function uploadRequest(upload: Upload): AttachmentCreateUploadUrlInput | 
   return { type: "file", name, mimeType: upload.mimeType.slice(0, 100) || "application/octet-stream", sizeBytes };
 }
 
-/** The body, streamed in chunks so progress can be reported (20 steps at most). */
 function progressBody(bytes: Uint8Array, onProgress: (fraction: number) => void): ReadableStream<Uint8Array> {
   let offset = 0;
   let lastStep = -1;
@@ -69,10 +63,6 @@ function progressBody(bytes: Uint8Array, onProgress: (fraction: number) => void)
   });
 }
 
-/**
- * Uploads one attachment; resolves with its T3 attachment id. A failed POST deletes the signed slot.
- * `onProgress` gets fractions from 0 to 1.
- */
 export const uploadAttachment = (upload: Upload, onProgress: (fraction: number) => void) =>
   Effect.gen(function* () {
     const connection = yield* Connection;
@@ -105,7 +95,6 @@ export const uploadAttachment = (upload: Upload, onProgress: (fraction: number) 
     return signed.attachmentId;
   });
 
-/** Deletes an uploaded attachment that won't be sent (the user removed its thumbnail). */
 export const discardAttachment = (attachmentId: string) =>
   Effect.gen(function* () {
     const connection = yield* Connection;

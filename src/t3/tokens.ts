@@ -1,4 +1,3 @@
-// The bearer token per server, kept in the editor's SecretStorage (OS keychain). Never logged.
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -11,7 +10,6 @@ export class TokenStore extends Context.Service<
     readonly get: (baseUrl: string) => Effect.Effect<string | undefined>;
     readonly set: (baseUrl: string, token: string) => Effect.Effect<void>;
     readonly forget: (baseUrl: string) => Effect.Effect<void>;
-    /** Publishes whenever a token is stored or forgotten, so the connection can retry at once. */
     readonly changes: PubSub.PubSub<void>;
   }
 >()("t3dock/TokenStore") {}

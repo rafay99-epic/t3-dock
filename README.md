@@ -53,3 +53,13 @@ T3DOCK_OUT=/tmp/x node test/live/preview.mjs && node test/live/screenshot.mjs /t
 node test/replay/record.ts <threadId> <name>   # record a scrubbed fixture for the replay perf test
 pnpm package                   # t3-dock.vsix
 ```
+
+## House rules (enforced by `pnpm lint`)
+
+No comments anywhere: names and types explain the code (`t3dock/no-comments`, also for CSS). Only lint and type
+directives are allowed. The other `t3dock/*` rules: no em dashes, no `innerHTML`, no array lookups inside loops,
+no `console` (use the Effect logger or the panel's log message), no secrets in logs, no floating Effects, no full
+transcript posts to the panel, no inline handlers passed to memoized components, no continuously repainting
+animations. TypeScript runs strict with `no-explicit-any` and the `no-unsafe-*` family. CI (`.github/workflows`)
+runs typecheck, lint, tests and React Doctor on every push and pull request, packages the VSIX, and attaches it
+to a GitHub release for `v*` tags.

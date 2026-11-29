@@ -1,6 +1,3 @@
-// "Send to several models": a model checklist for the composer. With two or more picked, the composer
-// sends `{ type: "sendToModels", text, models: picked }` instead of its usual send; the host launches one
-// thread per model (siblings titled "<prompt> · <model>", each in its own worktree) and opens the first.
 import type { ModelPick } from "../../../src/panel/protocol.ts";
 import { useStore } from "../../store.ts";
 import { byProvider, modelKey } from "./agentFormat.ts";

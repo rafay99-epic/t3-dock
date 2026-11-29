@@ -1,5 +1,3 @@
-// Projects and thread shells, kept live from orchestration.subscribeShell on every socket. A
-// "snapshot-required" item (the server dropped our cursor) resubscribes from a fresh snapshot.
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -26,7 +24,6 @@ export const shellLayer = Layer.effect(
           ? Effect.fail(new SnapshotRequired())
           : SubscriptionRef.update(state, (shell) => applyShellItem(shell, item)),
       ),
-      // Resubscribe after snapshot-required or a stream error; the socket loop handles disconnects.
       Stream.tapError((error) => Effect.logWarning("Shell stream restarted", { reason: error instanceof SnapshotRequired ? "snapshot-required" : String(error) })),
       Stream.retry(Schedule.spaced("1 second")),
     );

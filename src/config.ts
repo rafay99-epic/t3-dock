@@ -1,4 +1,3 @@
-// The extension's settings (package.json contributes.configuration), read fresh each time.
 import * as vscode from "vscode";
 import type * as LogLevel from "effect/LogLevel";
 
@@ -11,13 +10,11 @@ const EFFECT_LEVEL: Record<LogLevelSetting, LogLevel.LogLevel> = { error: "Error
 const isLogLevel = (value: string): value is LogLevelSetting => LOG_LEVELS.some((level) => level === value);
 
 export const config = {
-  /** The T3 server, without a trailing slash. */
   serverUrl: (): string => section().get("url", "http://localhost:3773").replace(/\/+$/, ""),
   logLevel: (): LogLevel.LogLevel => {
     const value = section().get<string>("logLevel", "info");
     return EFFECT_LEVEL[isLogLevel(value) ? value : "info"];
   },
   follow: (): boolean => section().get("follow", true),
-  /** Developer aids in the panel: the raw turn item behind a row, the patch log. */
   devtools: (): boolean => section().get("devtools", false),
 };

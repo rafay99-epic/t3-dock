@@ -1,23 +1,12 @@
-// t3dock/no-floating-effect (src/)
-// An Effect is a description: creating one does nothing until it is yielded, returned, run or piped
-// into a run. A dropped Effect is a silent no-op bug (a log that never prints, a ref that never updates).
-// Flags:
-// - an expression statement (or `void x`) whose value is an Effect;
-// - an arrow function whose body is an Effect, passed where a void callback is expected
-//   (`emitter.on(() => SubscriptionRef.set(...))`), so the Effect is built and thrown away.
-// Type-aware: an Effect is any type with Effect's "~effect/Effect" type id. Without type information it
-// falls back to statements calling `Effect.<fn>(...)` other than the run* functions.
 import { AST_NODE_TYPES, type TSESTree } from "@typescript-eslint/utils";
 import type * as ts from "typescript";
 import { createRule, typeInfo, typeParts, type TypeInfo } from "../util.ts";
 
 const EFFECT_TYPE_ID = "~effect/Effect";
-// ts.TypeFlags.Void | Undefined (16384 | 32768), inlined to avoid a runtime dependency on typescript.
 const VOIDISH = 16384 | 32768;
 
 const isEffectType = (type: ts.Type) => typeParts(type).some((part) => part.getProperty(EFFECT_TYPE_ID) !== undefined);
 
-/** Untyped fallback: `Effect.foo(...)` (or `Effect.foo(...).pipe(...)`) that isn't a run. */
 function looksLikeEffect(node: TSESTree.Expression): boolean {
   let current: TSESTree.Node = node;
   while (current.type === AST_NODE_TYPES.CallExpression && current.callee.type === AST_NODE_TYPES.MemberExpression) {
@@ -30,7 +19,6 @@ function looksLikeEffect(node: TSESTree.Expression): boolean {
   return false;
 }
 
-/** Whether the arrow function sits where a callback returning void is expected. */
 function expectsVoid(types: TypeInfo, fn: TSESTree.ArrowFunctionExpression): boolean {
   const contextual = types.checker.getContextualType(types.services.esTreeNodeToTSNodeMap.get(fn));
   if (contextual === undefined) return false;
@@ -55,7 +43,6 @@ export default createRule({
     const isEffect = (node: TSESTree.Expression) => (types === null ? looksLikeEffect(node) : isEffectType(types.typeOf(node)));
     return {
       ExpressionStatement(node) {
-        // Directives ("use strict") and yield/await statements consume their operand.
         if (node.directive !== undefined || node.expression.type === AST_NODE_TYPES.YieldExpression || node.expression.type === AST_NODE_TYPES.AwaitExpression) return;
         const expression = node.expression.type === AST_NODE_TYPES.UnaryExpression && node.expression.operator === "void" ? node.expression.argument : node.expression;
         if (isEffect(expression)) context.report({ node, messageId: "floating" });

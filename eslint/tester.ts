@@ -1,5 +1,3 @@
-// RuleTester wired to node:test, in two flavours: syntax-only and type-aware (code is linted as
-// eslint/fixture/file.ts or react.tsx with that folder's tsconfig, so `effect` and `react` resolve).
 import { after, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { RuleTester } from "@typescript-eslint/rule-tester";

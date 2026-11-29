@@ -1,5 +1,3 @@
-// One composer's draft: text, images (uploading through the host), context chips, and the send in flight.
-// The draft clears only when the host confirms the send; a rejection keeps it and shows the reason.
 import { useRef, useState } from "react";
 import type { ComposerContext, ComposerImage, PanelIntent } from "../../../src/panel/protocol.ts";
 import { send } from "../../bridge.ts";
@@ -10,7 +8,6 @@ export interface LocalImage {
   readonly localId: string;
   readonly name: string;
   readonly size: number;
-  /** data: URL for the thumbnail (the same bytes the host uploads). */
   readonly previewUrl: string;
   readonly status: "uploading" | "ready" | "failed";
   readonly progress: number;
@@ -27,7 +24,6 @@ export interface DraftPayload {
 
 const sameContext = (a: ComposerContext, b: ComposerContext) => JSON.stringify(a) === JSON.stringify(b);
 
-/** File contents as base64 (the part after the data URL's comma). */
 function readBase64(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -37,7 +33,6 @@ function readBase64(file: File): Promise<string> {
   });
 }
 
-/** Clipboard screenshots arrive as "image.png"; give them a name worth reading in the transcript. */
 const imageName = (file: File) => (file.name && file.name !== "image.png" ? file.name : `Screenshot ${new Date().toLocaleTimeString()}.${file.type.split("/")[1] ?? "png"}`);
 
 export function useDraft() {
@@ -46,7 +41,6 @@ export function useDraft() {
   const [contexts, setContexts] = useState<readonly ComposerContext[]>([]);
   const [pending, setPending] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  /** Images removed while still uploading: their slot is deleted once the upload lands. */
   const removed = useRef(new Set<string>());
 
   const addContext = (context: ComposerContext) => setContexts((list) => (list.some((c) => sameContext(c, context)) ? list : [...list, context]));
@@ -79,7 +73,6 @@ export function useDraft() {
     );
   });
 
-  /** Validates and starts uploading pasted, dropped or picked images. */
   const addFiles = (files: Iterable<File>) => {
     const held = images.map((i) => i.size);
     for (const file of files) {
@@ -116,7 +109,6 @@ export function useDraft() {
   const ready = images.flatMap((i) => (i.image ? [i.image] : []));
   const hasContent = text.trim().length > 0 || ready.length > 0 || contexts.length > 0;
 
-  /** Sends the draft as the intent `build` makes. Waits for uploads; ignores a second press while one is in flight. */
   const submit = (build: (payload: DraftPayload) => PanelIntent) => {
     if (pending !== null || !hasContent) return;
     if (uploading) return setError("Images are still uploading.");

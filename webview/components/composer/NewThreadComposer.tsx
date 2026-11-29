@@ -1,6 +1,3 @@
-// The composer on the thread list that starts a new thread in this project: the first message plus
-// model, permission mode, plan mode, and Local or Worktree. The host opens the thread once T3 has it.
-// While offline the draft stays editable but Start is disabled.
 import { useState } from "react";
 import type { ComposerModel, ProjectView, RuntimeModeValue } from "../../../src/panel/protocol.ts";
 import { useStore } from "../../store.ts";
@@ -20,7 +17,6 @@ export function NewThreadComposer({ project }: { project: ProjectView }) {
   const [plan, setPlan] = useState(false);
   const [workspace, setWorkspace] = useState<"local" | "worktree">("local");
 
-  // Nothing picked: show what the host will use (the project's default model, else the server's).
   const fallback = defaults?.projectModels[project.id] ?? defaults?.model ?? null;
   const shown = model ?? (fallback ? { instanceId: fallback.instanceId, model: fallback.model, effort: fallback.effort } : null);
   const mode = runtimeMode ?? defaults?.runtimeMode ?? "full-access";

@@ -1,6 +1,3 @@
-// The header PR chip's menu: open in browser, watch or stop watching checks, sync now, and link a PR by
-// URL or number. Closes on Escape, a press outside, or after an action (the chip takes focus back);
-// results arrive on the shell.
 import { useEffect, useRef, useState } from "react";
 import type { PullRequestView } from "../../../src/panel/protocol.ts";
 import { send } from "../../bridge.ts";
@@ -11,7 +8,6 @@ export function PullRequestMenu({ pullRequest: pr, threadId, onClose }: { pullRe
 
   useEffect(() => {
     const onDown = (e: PointerEvent) => {
-      // The chip toggles the menu itself; a press on it isn't "outside".
       if (e.target instanceof Node && !root.current?.parentElement?.contains(e.target)) onClose();
     };
     const onKey = (e: KeyboardEvent) => {
@@ -70,7 +66,6 @@ function LinkForm({ threadId, onDone }: { threadId: string; onDone: () => void }
   const [reference, setReference] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const value = reference.trim();
-  // Opened from "Link another PR", whose button just went away: take focus.
   useEffect(() => input.current?.focus(), []);
   return (
     <form

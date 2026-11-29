@@ -1,7 +1,3 @@
-// Replays recorded thread projections (test/replay/fixtures/*.json.gz, made by record.ts) through the
-// host pipeline, transcriptRows -> diffRows, with no server. Checks that real data builds without
-// throwing, that a streamed token patches one row, and that a full rebuild stays inside the frame
-// budget: the provider rebuilds the transcript on every coalesced update (src/panel/provider.ts).
 import assert from "node:assert/strict";
 import { globSync, readFileSync } from "node:fs";
 import path from "node:path";
@@ -12,12 +8,6 @@ import { OrchestrationV2ThreadProjection } from "@t3tools/contracts";
 import { diffRows, emptyRowsSnapshot, isEmptyPatch } from "../../src/model/patch.ts";
 import { transcriptRows } from "../../src/model/transcript.ts";
 
-/**
- * Median full rebuild budget per fixture (rows + patch): one 60 Hz frame, since the provider rebuilds at
- * most once per frame while a thread streams. Measured 2026-11-29 on an M-series Mac: under 1 ms for
- * 500 items, about 2 ms for 1561, so this catches quadratic regressions with room for slow CI.
- * T3DOCK_REPLAY_BUDGET_MS overrides.
- */
 const BUDGET_MS = Number(process.env.T3DOCK_REPLAY_BUDGET_MS ?? 16);
 const RUNS = 7;
 
@@ -29,12 +19,10 @@ const fixtures = globSync(path.join(import.meta.dirname, "fixtures", "*.json.gz"
   projection: decode(JSON.parse(gunzipSync(readFileSync(file)).toString("utf8"))),
 }));
 
-/** The full host pipeline for one update, from an empty panel. */
 const pipeline = (projection: Projection) => diffRows(emptyRowsSnapshot, transcriptRows(projection));
 
 const median = (values: readonly number[]) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)] ?? Number.NaN;
 
-/** The projection with one more token on its last assistant message, as a stream update would leave it. */
 function withStreamedToken(projection: Projection): Projection | null {
   const index = projection.visibleTurnItems.findLastIndex((v) => v.item.type === "assistant_message");
   const target = projection.visibleTurnItems[index];
@@ -70,7 +58,7 @@ for (const { name, projection } of fixtures) {
   });
 
   test(`${name}: full rebuild under ${BUDGET_MS} ms (median of ${RUNS})`, () => {
-    pipeline(projection); // warm up the JIT and caches
+    pipeline(projection);
     const times = Array.from({ length: RUNS }, () => {
       const start = performance.now();
       pipeline(projection);

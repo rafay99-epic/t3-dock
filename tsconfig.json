@@ -1,5 +1,4 @@
 {
-  // Type-check only; esbuild bundles. Flags match T3's tsconfig.base so vendored files check cleanly.
   "compilerOptions": {
     "target": "ES2023",
     "lib": ["ES2023"],

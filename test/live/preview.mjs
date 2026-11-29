@@ -1,7 +1,3 @@
-// Renders the built panel (out/panel.js + panel.css + codicons) in a standalone page, replaying the
-// host messages test/live/panel.cjs recorded, with VS Code's dark theme variables. For screenshots:
-//   node test/live/panel.cjs && node test/live/preview.mjs [out.html] [messages.json]
-//   node test/live/screenshot.mjs /tmp/t3dock-preview.html shot.png 3000 420 900
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
@@ -10,7 +6,6 @@ const [out = "/tmp/t3dock-preview.html", messagesPath = "/tmp/t3dock-panel-messa
 const messages = readFileSync(messagesPath, "utf8");
 const asset = (name) => `file://${path.join(process.env.T3DOCK_OUT ?? path.join(root, "out"), name)}`;
 
-// A subset of VS Code's Dark Modern theme variables, enough to see the panel as it looks in the editor.
 const theme = `
   --vscode-font-family: -apple-system, BlinkMacSystemFont, sans-serif; --vscode-font-size: 13px;
   --vscode-editor-font-family: Menlo, monospace; --vscode-editor-font-size: 12px;

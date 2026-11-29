@@ -1,6 +1,3 @@
-// The writing surface both composers share: context chips and image thumbnails, the auto-growing
-// textarea with @ (thread) and $ (skill) pickers, paste/drop/clip images, the active editor attach, and a
-// footer with the caller's controls and actions.
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { ComposerContext } from "../../../src/panel/protocol.ts";
 import { send } from "../../bridge.ts";
@@ -24,11 +21,8 @@ export function ComposerBox(props: {
   placeholder: string;
   running: boolean;
   onSubmit: (mode: SendMode) => void;
-  /** Left of the footer: model, modes, workspace. */
   controls: ReactNode;
-  /** Right of the footer: send, stop. */
   actions: ReactNode;
-  /** The open thread, left out of the @ list. */
   currentThreadId?: string;
 }) {
   const { draft } = props;
@@ -44,7 +38,6 @@ export function ComposerBox(props: {
   const listId = useId();
   const optionId = (i: number) => `${listId}-${i}`;
 
-  // Grow with the text up to MAX_HEIGHT, then scroll; restore the caret after a picker edit.
   useLayoutEffect(() => {
     const el = textarea.current;
     if (!el) return;
@@ -94,14 +87,12 @@ export function ComposerBox(props: {
   const active = Math.min(highlight, Math.max(0, suggestions.length - 1));
   const listOpen = trigger !== null && suggestions.length > 0;
 
-  // Keep the keyboard's row in view as it moves.
   useLayoutEffect(() => {
     if (listOpen) document.getElementById(`${listId}-${active}`)?.scrollIntoView({ block: "nearest" });
   }, [listOpen, active, listId]);
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (listOpen) {
-      // Home/End keep their caret meaning on a line; the list takes them only while it's open.
       const next = listMove(e.key, active, suggestions.length);
       if (next !== null) {
         e.preventDefault();
@@ -258,7 +249,6 @@ export function ComposerBox(props: {
   );
 }
 
-/** An attached image: dimmed with a progress bar while uploading, outlined with a warning badge when the upload failed. */
 function Thumbnail({ image, onRemove }: { image: LocalImage; onRemove: () => void }) {
   const percent = Math.round(image.progress * 100);
   return (

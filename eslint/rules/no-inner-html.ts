@@ -1,7 +1,3 @@
-// t3dock/no-inner-html
-// The panel renders text from agents and tools; raw HTML from those is a script injection into a
-// webview that can post intents to the host. Render through React (and react-markdown) instead.
-// Flags dangerouslySetInnerHTML, writes to innerHTML/outerHTML and insertAdjacentHTML calls.
 import { AST_NODE_TYPES, type TSESTree } from "@typescript-eslint/utils";
 import { calleeName, createRule } from "../util.ts";
 
@@ -25,7 +21,6 @@ export default createRule({
         if (node.name.type === AST_NODE_TYPES.JSXIdentifier && node.name.name === "dangerouslySetInnerHTML") context.report({ node, messageId: "html", data: { what: "dangerouslySetInnerHTML" } });
       },
       Property(node) {
-        // createElement(tag, { dangerouslySetInnerHTML: ... })
         if (!node.computed && node.key.type === AST_NODE_TYPES.Identifier && node.key.name === "dangerouslySetInnerHTML") context.report({ node, messageId: "html", data: { what: "dangerouslySetInnerHTML" } });
       },
       AssignmentExpression(node) {

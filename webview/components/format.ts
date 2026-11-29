@@ -1,6 +1,3 @@
-// Small display helpers shared by panel components.
-
-/** "now", "8m", "3h", "4d", "5w". */
 export function relativeTime(ms: number, now = Date.now()): string {
   const minutes = Math.max(0, Math.round((now - ms) / 60_000));
   if (minutes < 1) return "now";
@@ -11,7 +8,6 @@ export function relativeTime(ms: number, now = Date.now()): string {
   return days < 14 ? `${days}d` : `${Math.round(days / 7)}w`;
 }
 
-/** "12s", "1m 12s", "2h 5m". */
 export function formatDuration(ms: number): string {
   const total = Math.max(0, Math.floor(ms / 1000));
   const h = Math.floor(total / 3600);

@@ -1,23 +1,13 @@
 #!/usr/bin/env node
-// Copies T3's protocol layer from a local t3code checkout at a tag into vendor/t3, unchanged:
-// all of packages/contracts (message schemas) plus the thread stream reducer and what it imports.
-//   node scripts/sync-t3.mjs v0.1.12-nightly.20261122.5085 [path-to-t3code]
-// Match the tag to the server (GET /.well-known/t3/environment -> serverVersion).
-//
-// Paths stay as in T3, so imports resolve without rewriting: vendor/t3/packages/<pkg> are linked as
-// @t3tools/<pkg> (package.json "link:" deps). Never hand-edit vendor/t3; it is replaced on every sync.
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync, copyFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
 const ENTRIES = [
-  // The protocol layer only: T3's thread stream reducer (how snapshots and events apply). No UI.
   "packages/client-runtime/src/state/threadStream.ts",
 ];
-/** Workspace packages whose whole src is copied (the host and webview import widely from them). */
 const WHOLE = ["packages/contracts/src"];
-/** Non-code files copied as is. */
 const ASSETS = [];
 
 const [tag, repo = path.join(process.env.HOME, "code/t3code")] = process.argv.slice(2);
@@ -29,7 +19,6 @@ const src = mkdtempSync(path.join(tmpdir(), "t3-sync-"));
 const archive = execFileSync("git", ["-C", repo, "archive", tag, "apps/web/src", "apps/web/gt.config.json", "apps/web/deps", "packages", "pnpm-workspace.yaml"], { maxBuffer: 1 << 30 });
 execFileSync("tar", ["-x", "-C", src], { input: archive });
 
-// @t3tools/* package name -> dir, and its exports map (subpath -> file).
 const packages = new Map();
 for (const dir of readdirSync(path.join(src, "packages"))) {
   const pj = path.join(src, "packages", dir, "package.json");
@@ -58,7 +47,7 @@ function resolveSpec(spec, from) {
       }
       throw new Error(`${from}: ${spec} is not exported by ${name}`);
     }
-    return null; // npm package
+    return null;
   }
   for (const cand of [base, `${base}.ts`, `${base}.tsx`, `${base}/index.ts`]) if (fileExists(cand) && !cand.endsWith("/")) return cand;
   throw new Error(`${from}: cannot resolve ${spec}`);
@@ -96,14 +85,12 @@ for (const f of files) {
   mkdirSync(path.dirname(path.join(out, f)), { recursive: true });
   copyFileSync(path.join(src, f), path.join(out, f));
 }
-// Trimmed package.json per vendored package: name and exports only, so pnpm links without installing.
 const linked = {};
 for (const [name, pkg] of packages) {
   if (![...files].some((f) => f.startsWith(pkg.dir + "/"))) continue;
   writeFileSync(path.join(out, pkg.dir, "package.json"), JSON.stringify({ name, private: true, type: "module", exports: pkg.json.exports }, null, 2) + "\n");
   linked[name] = `link:vendor/t3/${pkg.dir}`;
 }
-// Every vendored package is a root dependency, so imports between them resolve from node_modules.
 const manifestPath = path.join(root, "package.json");
 const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
 const deps = Object.fromEntries(Object.entries(manifest.dependencies ?? {}).filter(([name]) => !name.startsWith("@t3tools/")));
@@ -111,12 +98,10 @@ manifest.dependencies = Object.fromEntries(Object.entries({ ...deps, ...linked }
 writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + "\n");
 writeFileSync(path.join(out, "VERSION"), tag + "\n");
 
-// Report what the copied code needs from npm, with T3's pinned versions where it pins them.
 const workspace = readFileSync(path.join(src, "pnpm-workspace.yaml"), "utf8");
 const pinned = (name) => workspace.match(new RegExp(`^\\s+"?${name.replace("/", "\\/")}"?: (\\S+)$`, "m"))?.[1];
 const ours = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8"));
 const have = { ...ours.dependencies, ...ours.devDependencies };
-/** Packages replaced by a local stand-in, so not installed. */
 const SHIMMED = new Set([]);
 let missing = 0;
 for (const [name, from] of [...npm].sort()) {

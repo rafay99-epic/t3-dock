@@ -1,8 +1,3 @@
-// Builds the UI state gallery: bundles the panel, renders every scenario in test/gallery/scenarios.ts
-// to its own page, screenshots each with test/live/screenshot.mjs, and writes an index for reviewers.
-//   node test/gallery/build.mjs            all scenarios
-//   node test/gallery/build.mjs cards      only scenarios whose name contains "cards" (numbers unchanged)
-// Output: /tmp/t3dock-gallery/shots/<NN>-<name>.png and /tmp/t3dock-gallery/index.md.
 import { execFileSync, spawn } from "node:child_process";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -43,10 +38,8 @@ function page(s) {
 <script src="${asset("panel.js")}"></script></body></html>`;
 }
 
-/** Real time the page needs: load, replay, then each action plus its settle delay. */
 const waitFor = (s) => 1600 + (s.actions ?? []).reduce((ms, a) => ms + 300 + ("wait" in a ? a.wait : 0) + ("images" in a ? 600 : 0), 0);
 
-/** Screenshots one scenario; resolves with the console problems it printed. */
 function shoot(s) {
   const html = path.join(OUT, "html", `${s.file}.html`);
   writeFileSync(html, page(s));
@@ -55,7 +48,6 @@ function shoot(s) {
   const attempt = () =>
     new Promise((resolve) => {
       const child = spawn(process.execPath, args, { stdio: ["ignore", "pipe", "pipe"] });
-      // Headless Chrome occasionally hangs; kill it so one shot can't stall the run (the retry gets a fresh one).
       const killer = setTimeout(() => child.kill("SIGKILL"), waitFor(s) + 30_000);
       let out = "";
       child.stdout.on("data", (d) => (out += d));
@@ -90,7 +82,6 @@ await Promise.all(
 );
 results.sort((a, b) => a.file.localeCompare(b.file));
 
-// The index covers every scenario; a filtered run only refreshes its own shots.
 const problemsByFile = new Map(results.map((r) => [r.file, r.problems]));
 const lines = [
   "# T3 Dock panel: UI state gallery",

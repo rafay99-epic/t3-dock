@@ -1,8 +1,3 @@
-// Live check of the built extension against a running T3 server, with a stand-in for the VS Code API.
-// Activates out/extension.cjs, resolves the panel, opens a thread, and reports what the panel received.
-// Saves every message to $T3DOCK_MESSAGES (default /tmp/t3dock-panel-messages.json) for test/live/preview.mjs.
-//   pnpm build && T3DOCK_FOLDER=~/code/manzil-web [T3DOCK_THREAD=<id>] node test/live/panel.cjs
-// Uses ~/.t3-dock-dev-token. Read-only: it never sends, approves or stops anything.
 const Module = require("node:module");
 const fs = require("node:fs");
 const os = require("node:os");
@@ -22,7 +17,6 @@ const channel = Object.fromEntries(["error", "warn", "info", "debug", "trace"].m
 const vscode = {
   EventEmitter,
   Disposable: { from: (...ds) => ({ dispose: () => ds.forEach((d) => d.dispose?.()) }) },
-  // Editor features (CodeLens review, decorations) register here; the harness only needs them not to throw.
   languages: new Proxy({}, { get: () => () => disposable() }),
   CodeLens: class {},
   ThemeColor: class { constructor(id) { this.id = id; } },
@@ -65,7 +59,6 @@ const vscode = {
     activeTextEditor: undefined,
   },
 };
-// Anything else the extension subscribes to: onDid* events become no-ops, editor lists are empty.
 const lenient = (o) =>
   new Proxy(o, {
     get: (t, k) =>
@@ -77,7 +70,6 @@ vscode.commands = lenient(vscode.commands);
 const load = Module._load;
 Module._load = function (request, ...rest) { return request === "vscode" ? vscode : load.call(this, request, ...rest); };
 
-// T3DOCK_OUT=<dir>: a build made with scripts/build.mjs --out=<dir>.
 const bundle = process.env.T3DOCK_OUT ?? path.join(__dirname, "../../out");
 const ext = require(path.join(bundle, "extension.cjs"));
 const logDir = fs.mkdtempSync(path.join(os.tmpdir(), "t3dock-logs-"));

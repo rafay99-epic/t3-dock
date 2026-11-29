@@ -1,9 +1,3 @@
-// The UI state gallery: every panel state as a named scenario of host messages (typed against the real
-// protocol so they can't drift), optional replies to the panel's intents, and optional actions (clicks,
-// typing, attached images) run after load. test/gallery/build.mjs renders and screenshots each one.
-//
-// Numbering is the position in `scenarios`: add new scenarios to `later` at the bottom so "07-..." stays
-// "07-...".
 import { readFileSync } from "node:fs";
 import type { ConnectionState } from "../../src/protocol.ts";
 import type {
@@ -24,35 +18,25 @@ import { workSummary } from "../../src/model/transcript/work.ts";
 
 export type Theme = "dark" | "light" | "hc";
 
-/** What an uploadImage intent gets back, by file name. */
 export type UploadOutcome = { readonly status: "uploading"; readonly progress: number } | { readonly status: "ready" } | { readonly status: "failed"; readonly error: string };
 
-/** How the page answers an intent from the panel. */
 export type Reply =
   | { readonly on: PanelIntent["type"]; readonly send: readonly HostToPanel[] }
   | { readonly on: "uploadImage"; readonly uploads: Readonly<Record<string, UploadOutcome>> }
-  /** A send or launch result: null means it went through, a string is the error shown under the composer. */
   | { readonly on: "send" | "launch"; readonly result: string | null };
 
-/** A step run after the messages land, in order. Selectors are CSS; `text` narrows to elements containing it. */
 export type Action =
   | { readonly click: string; readonly text?: string; readonly all?: boolean }
   | { readonly fill: string; readonly value: string }
-  /** Attaches generated PNGs through the composer's file input (inside `into`, default ".composer"). */
   | { readonly images: readonly string[]; readonly into?: string }
-  /** Shows a native select's options as an open list (popups can't be screenshotted headless). */
   | { readonly expandSelect: string }
-  /** Host messages posted after load (for listeners that mount late, like composer context chips). */
   | { readonly post: readonly HostToPanel[] }
   | { readonly js: string }
   | { readonly wait: number };
 
 export interface Scenario {
-  /** kebab-case; the screenshot is <NN>-<name>.png. */
   readonly name: string;
-  /** One line: the state shown. */
   readonly shows: string;
-  /** What a reviewer should check. */
   readonly look: string;
   readonly messages: readonly HostToPanel[];
   readonly replies?: readonly Reply[];
@@ -61,9 +45,6 @@ export interface Scenario {
   readonly height?: number;
   readonly theme?: Theme;
 }
-
-// ---------------------------------------------------------------------------------------------------
-// Fixtures
 
 const NOW = Date.now();
 const SEC = 1000;
@@ -144,7 +125,6 @@ const msg = {
   defaults: { type: "composer", event: { kind: "defaults", model: OPUS, projectModels: {}, runtimeMode: "full-access" } } satisfies HostToPanel,
 } as const;
 
-/** Online, this project open, its threads listed, the model catalog loaded. */
 function project(threads: readonly ThreadRowView[] = THREADS, others: readonly ProjectView[] = []): HostToPanel[] {
   return [
     { type: "devtools", enabled: false },
@@ -173,22 +153,16 @@ const header = (init: HeaderInit): ThreadHeaderView => ({
   ...init,
 });
 
-/** The project, then a thread opened with these rows in order. */
 function open(h: ThreadHeaderView, rows: readonly TranscriptRow[], threads: readonly ThreadRowView[] = THREADS): HostToPanel[] {
   return [...project(threads), { type: "thread", header: h }, { type: "rows", threadId: h.id, patch: { upsert: rows, remove: [], order: rows.map((r) => r.id) } }];
 }
 
-/** Answers the Agents button's openFamily with this family. */
 const familyReply = (threadId: string, members: readonly FamilyMemberView[]): Reply => ({ on: "openFamily", send: [{ type: "family", threadId, members }] });
 
-/** A small fake screenshot as an SVG data URL, for user message thumbnails. */
 function shot(label: string, hue: number): string {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="200"><rect width="320" height="200" fill="hsl(${hue},30%,14%)"/><rect width="320" height="24" fill="hsl(${hue},40%,24%)"/><rect y="24" width="70" height="176" fill="hsl(${hue},35%,18%)"/><g fill="hsl(${hue},70%,60%)"><rect x="86" y="44" width="150" height="10"/><rect x="86" y="66" width="200" height="10"/><rect x="86" y="88" width="120" height="10"/><rect x="236" y="160" width="68" height="22" rx="3"/></g><text x="8" y="17" font-family="sans-serif" font-size="12" fill="#fff">${label}</text></svg>`;
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
 }
-
-// ---------------------------------------------------------------------------------------------------
-// Transcript content
 
 let seq = 0;
 const id = (prefix: string) => `${prefix}-${++seq}`;
@@ -274,10 +248,8 @@ const read = (paths: readonly string[], status: WorkEntryView["status"] = "done"
 
 type WorkRow = Extract<TranscriptRow, { kind: "work" }>;
 type WorkInit = Partial<Omit<WorkRow, "kind" | "summary">> & Pick<WorkRow, "entries">;
-/** A work group; its one-line summary comes from the host's own wording (never hard-coded here). */
 const work = (init: WorkInit): TranscriptRow => ({ kind: "work", id: id("work"), at: at(28), status: "done", durationMs: 48 * SEC, ...init, summary: workSummary(init.entries) });
 
-/** A recorded row with its work summary recomputed, so the fixture follows the current wording. */
 const restage = (row: TranscriptRow): TranscriptRow => (row.kind === "work" ? { ...row, summary: workSummary(row.entries) } : row);
 
 const TEST_OUTPUT_FAIL = `> envpilot@1.14.0 test
@@ -304,9 +276,6 @@ web:build: transforming (812) src/routes/billing/webhooks.tsx
 web:build: ✓ 1204 modules transformed.
 web:build: rendering chunks (14)...`;
 
-// ---------------------------------------------------------------------------------------------------
-// Agents
-
 type CardInit = Pick<AgentCardView, "id" | "title" | "status"> & Partial<AgentCardView>;
 const card = (init: CardInit): AgentCardView => ({ kind: "subagent", model: OPUS, agentType: null, line: null, startedAt: ago(90 * SEC), completedAt: null, childThreadId: null, ...init });
 const agents = (cards: readonly AgentCardView[]): TranscriptRow => ({ kind: "agents", id: id("agents"), at: at(5), cards });
@@ -321,9 +290,6 @@ const FAMILY: readonly FamilyMemberView[] = [
   { id: "c-ds", title: "Council review: DeepSeek V4.1 Flash", role: "delegated", depth: 1, status: "failed", model: DEEPSEEK, startedAt: ago(30 * MIN), completedAt: ago(27 * MIN), current: false },
   { id: "c-fork", title: "Fork: try Stripe Billing Portal instead", role: "fork", depth: 1, status: "stopped", model: OPUS, startedAt: ago(50 * MIN), completedAt: ago(45 * MIN), current: false },
 ];
-
-// ---------------------------------------------------------------------------------------------------
-// Shared thread setups
 
 const SYNC = header({ id: "t-sync", title: "Fix flaky env sync on reconnect", pullRequest: pr(208, "fix(sync): refresh the token before resubscribing", "open", "failing", true) });
 
@@ -349,7 +315,6 @@ const RUNNING_REPLIES: readonly Reply[] = [
   { on: "watchCommandOutput", send: [{ type: "commandOutput", itemId: RUNNING_ID, mode: "replace", text: `${LIVE_OUTPUT}\nweb:build: computing gzip size...\nweb:build: dist/assets/index-4f2a1c.js  412.38 kB │ gzip: 128.04 kB`, truncated: false, running: true }] },
 ];
 
-/** A short idle thread for composer scenarios. */
 const SMALL_ROWS: readonly TranscriptRow[] = [
   user("Why does the audit export time out for orgs with more than 10k events?"),
   assistant("The export builds the whole CSV in memory inside one Convex action, which hits the 10 minute limit around 12k events. I switched it to paginate 1,000 rows at a time and stream into file storage. Exports of 50k events now finish in about 40 seconds."),
@@ -476,14 +441,7 @@ const PLAN_STEPS: TranscriptRow = {
 };
 const PLAN_STREAMING: TranscriptRow = { kind: "plan", id: id("plan"), at: at(1), planId: "plan-2", title: "Plan", markdown: "## Rotate the key\n\n1. Roll the staging key with the Stripe CLI\n2. Write it to", accepted: false, streaming: true };
 
-// ---------------------------------------------------------------------------------------------------
-// Scenarios
-
 const RECORDED_PATH = new URL("./fixtures/recorded-thread.json", import.meta.url);
-/**
- * The real busy thread recorded by test/live/panel.cjs, with work summaries recomputed and headers given
- * `attention: null` (the recording predates the field), plus the model catalog (the recording has none).
- */
 const RECORDED: readonly HostToPanel[] = [
   ...(JSON.parse(readFileSync(RECORDED_PATH, "utf8")) as readonly HostToPanel[]).map((m): HostToPanel => {
     if (m.type === "rows") return { ...m, patch: { ...m.patch, upsert: m.patch.upsert.map(restage) } };
@@ -495,7 +453,6 @@ const RECORDED: readonly HostToPanel[] = [
 ];
 
 const base: readonly Scenario[] = [
-  // Connection and folder states
   {
     name: "connect-unpaired",
     shows: "No token yet: the Connect empty state.",
@@ -533,7 +490,6 @@ const base: readonly Scenario[] = [
     messages: [msg.connection({ kind: "online" }), { type: "scope", scope: { kind: "noFolder" } }],
   },
 
-  // Thread list
   {
     name: "threads-mixed",
     shows: "Thread list with every status (running, approval, question, key needed, failed, unread done, idle), live agent counts, PR chips in every state, project switcher.",
@@ -568,7 +524,6 @@ const base: readonly Scenario[] = [
     messages: project([]),
   },
 
-  // Thread, real
   {
     name: "thread-recorded",
     shows: "A real busy thread recorded from the live server (reasoning, assistant text, many work groups, turns, notices; still running).",
@@ -576,7 +531,6 @@ const base: readonly Scenario[] = [
     messages: RECORDED,
   },
 
-  // Thread, every row kind
   {
     name: "rows-user",
     shows: "User messages: images, context chips of every kind, a long folded text, a steer marker.",
@@ -696,7 +650,6 @@ const base: readonly Scenario[] = [
     ]),
   },
 
-  // Cards
   {
     name: "cards-approval-pending",
     shows: "Approval cards pending: one with four options and a command detail, one with default Allow/Deny.",
@@ -748,7 +701,6 @@ const base: readonly Scenario[] = [
     messages: open(header({ id: "t-billing", title: "Migrate billing webhooks to Convex actions", running: true, runStartedAt: ago(8 * MIN) }), [PLAN_ACCEPTED, PLAN_STEPS, PLAN_STREAMING]),
   },
 
-  // Dividers and other rows
   {
     name: "rows-dividers-notices",
     shows: "Every divider icon (compaction, model, handoff, fork, interrupt, info), notices (info, warning, error), an unknown row.",
@@ -767,7 +719,6 @@ const base: readonly Scenario[] = [
     ]),
   },
 
-  // Agents
   {
     name: "agents-single",
     shows: "One subagent running, with Stop and a live progress line.",
@@ -819,7 +770,6 @@ const base: readonly Scenario[] = [
     replies: [familyReply("t-billing", FAMILY)],
   },
 
-  // Running thread
   {
     name: "running-thread",
     shows: "Header running, run in progress with live agents and a running command, two queued messages, Stop.",
@@ -839,7 +789,6 @@ const base: readonly Scenario[] = [
     actions: [{ fill: ".composer textarea", value: "Use one router httpAction, not one per event." }],
   },
 
-  // Composer
   {
     name: "composer-empty",
     shows: "Idle thread composer, empty.",
@@ -914,7 +863,6 @@ const base: readonly Scenario[] = [
     actions: [{ fill: ".composer textarea", value: "Run $co" }],
   },
 
-  // New-thread composer
   {
     name: "newthread-typed",
     shows: "The new-thread composer on the thread list with a first message, a chip, plan mode and New worktree.",
@@ -935,7 +883,6 @@ const base: readonly Scenario[] = [
     actions: [{ click: ".new-thread .model-chip button" }],
   },
 
-  // Overlays
   {
     name: "overlay-family",
     shows: "The Agents overlay: orchestrator, subagents, delegated threads, a nested subagent, a fork; current thread marked.",
@@ -967,7 +914,6 @@ const base: readonly Scenario[] = [
     actions: [{ click: "button[aria-label='Link a pull request']" }, { fill: ".pr-link input", value: "#205" }],
   },
 
-  // Child threads
   {
     name: "thread-child",
     shows: "A delegated child thread with a breadcrumb back to its parent.",
@@ -1001,7 +947,6 @@ const base: readonly Scenario[] = [
   },
 ];
 
-/** Narrow (300px) and themed variants of base scenarios, by name. */
 const byName = new Map(base.map((s) => [s.name, s]));
 function variant(name: string, prefix: string, over: Partial<Scenario>, shows: string): Scenario {
   const s = byName.get(name);
@@ -1027,7 +972,6 @@ const variants: readonly Scenario[] = [
   variant("threads-mixed", "hc", { theme: "hc" }, "Dark High Contrast."),
 ];
 
-/** New scenarios go here (or a new list after this one), so existing numbers never move. */
 const later: readonly Scenario[] = [];
 
 export const scenarios: readonly Scenario[] = [...base, ...variants, ...later];

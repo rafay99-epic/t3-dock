@@ -1,8 +1,3 @@
-// Inline Keep / Undo of agent edits. When a T3 turn in this window's projects ends, its recorded patch is
-// fetched and each hunk in a workspace file is marked in open editors (added lines highlighted, removals
-// flagged), with "Keep" and "Undo" CodeLens above it. Undo puts the hunk's original lines back through a
-// WorkspaceEdit; Keep dismisses it. Each thread keeps only its latest turn. A hunk whose lines no longer
-// match the file (you edited them) is hidden until they match again.
 import * as path from "node:path";
 import * as Effect from "effect/Effect";
 import * as vscode from "vscode";
@@ -20,7 +15,6 @@ interface ReviewHunk {
   readonly threadTitle: string;
   readonly uri: vscode.Uri;
   readonly hunk: Hunk;
-  /** The turn created this file: Undo deletes it. */
   readonly created: boolean;
 }
 
@@ -38,9 +32,7 @@ export class InlineReview implements vscode.Disposable, vscode.CodeLensProvider 
   private readonly runtime: T3Runtime;
   private readonly session: Session;
   private readonly inScope: (thread: ThreadShell) => boolean;
-  /** Pending hunks by document URI. */
   private readonly byFile = new Map<string, ReviewHunk[]>();
-  /** The run each thread's review should show, so a slow fetch for an older turn is dropped. */
   private readonly wanted = new Map<string, string>();
   private readonly lenses = new vscode.EventEmitter<void>();
   readonly onDidChangeCodeLenses = this.lenses.event;
@@ -89,7 +81,6 @@ export class InlineReview implements vscode.Disposable, vscode.CodeLensProvider 
     for (const d of this.subscriptions) d.dispose();
   }
 
-  /** A run that just ended in one of this window's threads: review its edits. */
   private onShell(): void {
     const next = this.session.shell;
     for (const run of endedRuns(this.prev.threads, next.threads)) {
@@ -110,7 +101,6 @@ export class InlineReview implements vscode.Disposable, vscode.CodeLensProvider 
     this.prev = next;
   }
 
-  /** Replaces a thread's hunks with one turn's, for files inside the open workspace. */
   private setTurn(threadId: string, threadTitle: string, sources: readonly PatchSource[]): void {
     this.dropWhere((h) => h.threadId === threadId);
     for (const source of sources) {
@@ -135,7 +125,6 @@ export class InlineReview implements vscode.Disposable, vscode.CodeLensProvider 
     }
   }
 
-  /** The document's pending hunks that still match it, in file order. */
   private locate(doc: vscode.TextDocument): Located[] {
     const list = this.byFile.get(doc.uri.toString());
     if (!list) return [];
@@ -164,7 +153,6 @@ export class InlineReview implements vscode.Disposable, vscode.CodeLensProvider 
     this.timer = setTimeout(() => this.refresh(), REFRESH_MS);
   }
 
-  /** Redraws decorations in visible editors and asks for fresh CodeLens. */
   private refresh(): void {
     for (const editor of vscode.window.visibleTextEditors) {
       const located = this.locate(editor.document);
@@ -183,7 +171,6 @@ export class InlineReview implements vscode.Disposable, vscode.CodeLensProvider 
     this.syncContext();
   }
 
-  /** `t3dock.reviewing`: the active editor has changes to keep or undo (for keybindings). */
   private syncContext(): void {
     const doc = vscode.window.activeTextEditor?.document;
     void vscode.commands.executeCommand("setContext", "t3dock.reviewing", doc !== undefined && this.locate(doc).length > 0);
@@ -197,7 +184,6 @@ export class InlineReview implements vscode.Disposable, vscode.CodeLensProvider 
       }
       return undefined;
     }
-    // From a keybinding: the hunk at the cursor, else the next one below it.
     const editor = vscode.window.activeTextEditor;
     if (!editor) return undefined;
     const cursor = editor.selection.active.line;
@@ -233,7 +219,6 @@ export class InlineReview implements vscode.Disposable, vscode.CodeLensProvider 
       const span = toTextEdit(lineEdit, doc.lineCount, (n) => doc.lineAt(n).text.length, doc.eol === vscode.EndOfLine.CRLF ? "\r\n" : "\n");
       edit.replace(review.uri, new vscode.Range(span.startLine, span.startChar, span.endLine, span.endChar), span.text);
     }
-    // Save only what we changed: a file with your own unsaved edits stays unsaved.
     const wasDirty = doc.isDirty;
     if (!(await vscode.workspace.applyEdit(edit))) throw new Error("The editor refused the undo.");
     if (!review.created && !wasDirty) await doc.save();

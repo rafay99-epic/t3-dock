@@ -1,5 +1,3 @@
-// The open thread's header for the panel: title, model, modes, run timer, what the run waits on the user
-// for, breadcrumb for child threads, and whether earlier turns exist above the loaded window. Pure.
 import * as DateTime from "effect/DateTime";
 import type { OrchestrationV2ThreadProjection } from "@t3tools/contracts";
 import type { ThreadStreamState } from "@t3tools/client-runtime/state/thread-stream";
@@ -9,10 +7,8 @@ import { threadPullRequestView } from "../editor/pullRequests.ts";
 import { selectionEffortOption } from "./models.ts";
 import { attention } from "./threadList.ts";
 
-/** A run that is doing something now; "queued" runs wait behind it and show as queued messages. */
 const LIVE_RUN = new Set(["preparing", "starting", "running", "waiting"]);
 
-/** Messages queued behind the active run, in queue order, with their text. */
 function queuedMessages(projection: OrchestrationV2ThreadProjection): { id: string; text: string }[] {
   const textById = new Map(projection.messages.map((message) => [message.id, message.text] as const));
   return projection.runs
@@ -21,12 +17,10 @@ function queuedMessages(projection: OrchestrationV2ThreadProjection): { id: stri
     .map((run) => ({ id: run.id, text: textById.get(run.userMessageId) ?? "" }));
 }
 
-/** A model reference before the catalog names it: the slug is the label. */
 export function modelRefOf(selection: { readonly instanceId: string; readonly model: string }, label?: string, provider?: string): ModelRef {
   return { instanceId: selection.instanceId, model: selection.model, label: label ?? selection.model, provider: provider ?? selection.instanceId, effort: null };
 }
 
-/** Parent chain of a child thread (oldest first), from the shell's lineage and delegation links. */
 export function breadcrumb(shell: ShellState, threadId: string): { id: string; title: string }[] {
   const chain: { id: string; title: string }[] = [];
   const seen = new Set<string>([threadId]);

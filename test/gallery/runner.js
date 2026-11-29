@@ -1,7 +1,3 @@
-// Runs inside each gallery page before panel.js (build.mjs inlines it after `window.SCENARIO = ...`).
-// Stands in for the VS Code webview API: replays the scenario's host messages when the panel says
-// "ready", answers intents per the scenario's replies, then performs its actions (clicks, typing,
-// attached images). Problems are logged with console.error so build.mjs can report them.
 (() => {
   const scenario = window.SCENARIO;
   const post = (message) => window.postMessage(message, "*");
@@ -47,7 +43,6 @@
     return text === undefined ? all : all.filter((el) => el.textContent.includes(text));
   };
 
-  /** Sets a React-controlled input's value the way typing does. */
   function fill(el, value) {
     const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
     el.focus();
@@ -55,7 +50,6 @@
     el.dispatchEvent(new Event("input", { bubbles: true }));
   }
 
-  /** A small fake screenshot (a UI mock with the file name on it) as a PNG File. */
   function fakeImage(name, index) {
     const canvas = document.createElement("canvas");
     canvas.width = 480;
@@ -108,8 +102,6 @@
       return sleep(300);
     }
     if ("expandSelect" in a) {
-      // Native select popups never reach a headless screenshot: show the options as an open list,
-      // floating above the select where the popup would be.
       const [el] = find(a.expandSelect);
       if (!el) return fail(`no select: ${a.expandSelect}`);
       el.size = el.options.length;

@@ -1,6 +1,3 @@
-// Panel intents for the reading features (the transcript): native diffs for one edit or a whole turn,
-// full and live command output for an expanded entry, and signed URLs for message images. Return null
-// for intents this module doesn't handle. Read-only toward T3: nothing here sends or changes anything.
 import * as path from "node:path";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -39,11 +36,9 @@ export function readingIntent(intent: PanelIntent, ctx: PanelContext): Effect.Ef
   }
 }
 
-/** The thread the panel shows, or a failure when none is open. */
 const openThreadId = (ctx: PanelContext) =>
   SubscriptionRef.get(ctx.openThread).pipe(Effect.flatMap((id) => (id === null ? Effect.fail(new Error("No thread is open")) : Effect.succeed(id))));
 
-/** The open thread's current projection (it's already watched while the panel shows it). */
 const projectionOf = (threadId: string) =>
   Effect.scoped(
     Effect.gen(function* () {
@@ -52,7 +47,6 @@ const projectionOf = (threadId: string) =>
     }),
   );
 
-/** A turn item in full: getTurnItem has the bodies the stream leaves out (diffs, output). */
 const fullTurnItem = (threadId: string, itemId: string) =>
   Effect.gen(function* () {
     const connection = yield* Connection;
@@ -64,7 +58,6 @@ const findItem = (projection: OrchestrationV2ThreadProjection | null, itemId: st
   projection?.visibleTurnItems.find((v) => v.item.id === itemId)?.item ?? projection?.turnItems.find((i) => i.id === itemId);
 
 let documents: DiffDocuments | undefined;
-/** The "before" documents for diffs; registered once, on the first diff opened. */
 const diffDocuments = () => (documents ??= new DiffDocuments());
 
 const promise = (f: () => Thenable<unknown> | Promise<unknown>) => Effect.promise(() => Promise.resolve(f()));
@@ -72,10 +65,6 @@ const inform = (message: string) => Effect.sync(() => void vscode.window.showInf
 
 type FileChange = Extract<OrchestrationV2TurnItem, { type: "file_change" }>;
 
-/**
- * A unified patch for one file change from its own fields, with the absolute path in the headers so
- * it opens against the real file (root "/"). Null when the item carries no diff.
- */
 export function fileChangePatch(item: Pick<FileChange, "fileName" | "diffStr" | "oldStr" | "newStr">): string | null {
   const name = item.fileName.replaceAll("\\", "/").replace(/^\/+/, "");
   const header = `diff --git a/${name} b/${name}\n--- a/${name}\n+++ b/${name}\n`;
@@ -91,7 +80,6 @@ export function fileChangePatch(item: Pick<FileChange, "fileName" | "diffStr" | 
   return null;
 }
 
-/** One edit in the native diff: the item's own patch, else that file's part of its turn's diff. */
 function openEditDiff(ctx: PanelContext, itemId: string) {
   return Effect.gen(function* () {
     const threadId = yield* openThreadId(ctx);
@@ -115,7 +103,6 @@ function openEditDiff(ctx: PanelContext, itemId: string) {
   });
 }
 
-/** A whole turn in the multi-file diff editor, from its checkpoint range (orchestration.getTurnDiff). */
 function openTurnDiff(ctx: PanelContext, runId: string) {
   return Effect.gen(function* () {
     const threadId = yield* openThreadId(ctx);
@@ -128,10 +115,8 @@ function openTurnDiff(ctx: PanelContext, runId: string) {
   });
 }
 
-/** Output the panel holds at most; older text is cut and the frame marked truncated. */
 const MAX_OUTPUT_CHARS = 200_000;
 
-/** A command's full output (getTurnItem), for "Show full output". */
 function loadCommandOutput(ctx: PanelContext, itemId: string) {
   return Effect.gen(function* () {
     const threadId = yield* openThreadId(ctx);
@@ -144,7 +129,6 @@ function loadCommandOutput(ctx: PanelContext, itemId: string) {
   });
 }
 
-/** Live output subscriptions per panel, by item id. */
 const watchers = new WeakMap<PanelContext["view"], Map<string, Fiber.Fiber<void, unknown>>>();
 
 function panelWatchers(ctx: PanelContext): Map<string, Fiber.Fiber<void, unknown>> {
@@ -159,10 +143,6 @@ function panelWatchers(ctx: PanelContext): Map<string, Fiber.Fiber<void, unknown
   return created;
 }
 
-/**
- * Streams a running command's output to the panel while its entry is expanded
- * (orchestration.subscribeCommandOutput). Ends by itself when the command does.
- */
 function watchCommandOutput(ctx: PanelContext, itemId: string) {
   return Effect.gen(function* () {
     const running = panelWatchers(ctx);
@@ -193,11 +173,6 @@ function unwatchCommandOutput(ctx: PanelContext, itemId: string) {
   });
 }
 
-/**
- * Signs display URLs for message images (assets.createUrl) into the host cache, then nudges the open
- * thread so its rows are rebuilt with them. Every requested id is signed again: the panel asks only
- * for images it has no working URL for.
- */
 function signAttachments(ctx: PanelContext, ids: readonly string[]) {
   return Effect.gen(function* () {
     const threadId = yield* openThreadId(ctx);
@@ -218,7 +193,6 @@ function signAttachments(ctx: PanelContext, ids: readonly string[]) {
       { concurrency: 4, discard: true },
     );
     if (signed === 0) return;
-    // The provider re-renders on thread state changes; a shallow copy is a change with the same data.
     yield* Effect.scoped(
       Effect.gen(function* () {
         const state = yield* (yield* Threads).watch(threadId);

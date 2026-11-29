@@ -1,6 +1,3 @@
-// Unified git patches (what T3's getTurnDiff returns) turned into the two sides of a native diff.
-// Pure: no vscode imports, covered by test/patch.test.ts.
-
 export type PatchLine = { readonly op: " " | "-" | "+"; readonly text: string };
 
 export interface Hunk {
@@ -10,7 +7,6 @@ export interface Hunk {
 }
 
 export interface FilePatch {
-  /** Repository-relative path (the new path, or the old one for deletions). */
   readonly path: string;
   readonly status: "A" | "M" | "D";
   readonly additions: number;
@@ -68,11 +64,6 @@ export function parseUnifiedDiff(diff: string): FilePatch[] {
   return files;
 }
 
-/**
- * Rebuilds the file before the patch by reverse-applying each hunk to `current`. Hunks may have
- * moved if lines were added above them since, so each is searched for near its recorded position.
- * Returns null when the current file no longer contains a hunk's "after" lines.
- */
 export function reconstructBefore(current: string, patch: FilePatch): string | null {
   if (patch.status === "A") return "";
   const lines = current.split("\n");
@@ -89,7 +80,6 @@ export function reconstructBefore(current: string, patch: FilePatch): string | n
   return lines.join("\n");
 }
 
-/** Searches outward from `near` for `block` as a contiguous run of lines. Also used by inline review. */
 export function findBlock(lines: readonly string[], block: readonly string[], near: number): number | null {
   const matches = (at: number) => block.every((text, i) => lines[at + i] === text);
   for (let d = 0; d <= lines.length; d++) {
@@ -99,14 +89,12 @@ export function findBlock(lines: readonly string[], block: readonly string[], ne
   return null;
 }
 
-/** Fallback sides: only the changed regions, hunks separated by a `⋯` line. */
 export function hunkSides(patch: FilePatch): { before: string; after: string } {
   const side = (keep: "-" | "+") =>
     patch.hunks.map((h) => h.lines.filter((l) => l.op === " " || l.op === keep).map((l) => l.text).join("\n")).join("\n⋯\n");
   return { before: side("-"), after: side("+") };
 }
 
-/** A turn item's file name may be absolute or relative; match it against patch paths by suffix. */
 export function findFilePatch(files: readonly FilePatch[], fileName: string): FilePatch | undefined {
   const name = fileName.replaceAll("\\", "/");
   return files.find((f) => name === f.path || name.endsWith(`/${f.path}`));

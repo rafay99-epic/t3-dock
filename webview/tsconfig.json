@@ -1,5 +1,4 @@
 {
-  // The panel runs in a browser webview: DOM types and JSX, no Node or vscode types.
   "extends": "../tsconfig.json",
   "compilerOptions": {
     "lib": ["ES2023", "DOM", "DOM.Iterable"],

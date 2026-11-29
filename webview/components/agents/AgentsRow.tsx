@@ -1,7 +1,3 @@
-// The `agents` transcript row: provider subagents and delegated threads as cards. One agent is a card;
-// several in one turn fold under "3 subagents · 2 running", open while any runs. A card with a child
-// thread opens it (drill-down); a running subagent has a Stop button under its timer, and a waiting one
-// with a child thread has Review there instead (its chevron hides, since Review is the same action).
 import { useState } from "react";
 import type { AgentCardView, TranscriptRow } from "../../../src/panel/protocol.ts";
 import { send } from "../../bridge.ts";
@@ -15,7 +11,6 @@ type Status = AgentCardView["status"];
 const REVIEWER = /\b(review|reviewer|council|audit)\b/i;
 const FINDINGS_PREFIX = /^\d+\s+findings?\s*:\s*/i;
 
-/** "3 subagents", "4 reviewers", "2 delegated threads", "3 agents". */
 function noun(cards: readonly AgentCardView[]): string {
   const n = cards.length;
   if (cards.every((c) => c.kind === "subagent")) return n === 1 ? "1 subagent" : `${n} subagents`;
@@ -26,7 +21,6 @@ function noun(cards: readonly AgentCardView[]): string {
   return `${n} agents`;
 }
 
-/** "2 running", "1 needs input", "1 failed", "9 findings" or "done"; `status` tints needs-input and failed words. */
 function summary(cards: readonly AgentCardView[]): { text: string; status?: Status }[] {
   const count = (status: Status) => cards.filter((c) => c.status === status).length;
   const running = count("running") + count("queued");
@@ -84,13 +78,6 @@ export function AgentsRow({ row }: { row: AgentsRowView }) {
   );
 }
 
-/**
- * One agent: provider icon, title, elapsed, then "Running · Explore · Sonnet 5.5" and the progress line
- * or result. A line that starts with the status word ("Stopped by you") replaces the word instead of
- * repeating it, and a leading "4 findings:" is dropped when the findings badge shows the count. A
- * stopped card with no line reads "Stopped by you". Elapsed and Stop/Review share a right column so timers
- * line up across a group. Every card reserves the chevron slot so cards align.
- */
 export function AgentCard({ card, now }: { card: AgentCardView; now: number }) {
   const catalog = useStore((s) => s.models);
   const model = describeModel(card.model, catalog);

@@ -1,5 +1,3 @@
-// Every write the composer makes to T3: payload builders (pure, tested in test/writing.test.ts) and the
-// Effects that send them. Payloads follow T3's own client (client-runtime operations/commands.ts).
 import * as Effect from "effect/Effect";
 import {
   CommandId,
@@ -27,10 +25,6 @@ type MessageDispatch = Extract<OrchestrationV2Command, { type: "message.dispatch
 
 export const newCommandId = () => CommandId.make(crypto.randomUUID());
 
-/**
- * How a message is delivered. Idle: start now. While a run is active, steer redirects it (T3 starts
- * immediately with deliveryIntent steer) and queue waits for it to end (queue_after_active).
- */
 export function delivery(mode: SendMode): Pick<MessageDispatch, "deliveryIntent" | "dispatchMode"> {
   switch (mode) {
     case "send":
@@ -42,7 +36,6 @@ export function delivery(mode: SendMode): Pick<MessageDispatch, "deliveryIntent"
   }
 }
 
-// Context ids follow T3's `<kind>_<producer id>` and its id alphabet; anything else is slugged + hashed.
 const CONTEXT_ID = /^[a-z0-9_-]{1,128}$/i;
 function contextId(kind: string, producer: string): ComposerContextId {
   const id = `${kind}_${producer}`;
@@ -53,14 +46,9 @@ function contextId(kind: string, producer: string): ComposerContextId {
 }
 const label = (text: string, kind: string) => text.replace(/[[\]\\\r\n]/g, " ").replace(/\s+/g, " ").trim().slice(0, 200) || kind;
 
-/** The images as T3 chat attachments. */
 export const chatAttachments = (images: readonly ComposerImage[]): ChatAttachment[] =>
   images.map((i) => ({ type: "image", id: i.attachmentId, name: i.name, mimeType: i.mimeType, sizeBytes: i.sizeBytes }));
 
-/**
- * The message's context records: one per chip, plus one per image, as T3 web sends them. Thread records
- * name the environment the thread lives in (the server's own), so they need its id.
- */
 export function contextRecords(contexts: readonly ComposerContext[], images: readonly ComposerImage[], environmentId: string | null): ComposerContextRecord[] {
   const records = contexts.map((c): ComposerContextRecord => {
     switch (c.kind) {
@@ -80,7 +68,6 @@ export function contextRecords(contexts: readonly ComposerContext[], images: rea
   const imageRecords = images.map(
     (i): ComposerContextRecord => ({ version: 1, kind: "image", contextId: contextId("image", i.attachmentId), label: label(i.name, "image"), attachmentId: i.attachmentId, name: i.name, mimeType: i.mimeType, sizeBytes: i.sizeBytes }),
   );
-  // One record per id: the same thread or skill picked twice is one chip.
   const seen = new Set<string>();
   return [...records, ...imageRecords].filter((r) => {
     if (seen.has(r.contextId)) return false;
@@ -91,7 +78,6 @@ export function contextRecords(contexts: readonly ComposerContext[], images: rea
 
 const messageContext = (records: readonly ComposerContextRecord[]): OrchestrationMessageContext | undefined => (records.length > 0 ? { version: 1, records } : undefined);
 
-/** Snippets uploaded as files ride as attachments next to the images. */
 const fileAttachments = (contexts: readonly ComposerContext[]): ChatAttachment[] =>
   contexts.flatMap((c) => (c.kind === "file" ? [{ type: "file" as const, id: c.attachmentId, name: c.name, mimeType: c.mimeType, sizeBytes: c.sizeBytes }] : []));
 
@@ -102,11 +88,9 @@ export interface MessageInput {
   readonly images: readonly ComposerImage[];
   readonly contexts: readonly ComposerContext[];
   readonly environmentId: string | null;
-  /** Set after a model switch: the next message carries the new model. */
   readonly modelSelection?: ModelSelection | undefined;
 }
 
-/** message.dispatch for a composer send. */
 export function messageDispatch(input: MessageInput, ids = { commandId: newCommandId(), messageId: MessageId.make(crypto.randomUUID()) }): MessageDispatch {
   const context = messageContext(contextRecords(input.contexts, input.images, input.environmentId));
   return {
@@ -124,7 +108,6 @@ export function messageDispatch(input: MessageInput, ids = { commandId: newComma
   };
 }
 
-/** A thread title from the first message: its first line, trimmed to 80 characters. */
 export function titleFrom(text: string): string {
   const line = text.trim().split("\n")[0]?.trim() ?? "";
   return (line.length > 80 ? `${line.slice(0, 79).trimEnd()}...` : line) || "New thread";
@@ -142,7 +125,6 @@ export interface LaunchInput {
   readonly workspace: OrchestrationV2ThreadLaunchWorkspaceStrategy;
 }
 
-/** orchestration.launchThread for the new-thread composer. T3 generates the real title from the message. */
 export function launchInput(input: LaunchInput, commandId = newCommandId()): OrchestrationV2ThreadLaunchInput {
   const context = messageContext(contextRecords(input.contexts, input.images, input.environmentId));
   return {
@@ -164,10 +146,6 @@ export function launchInput(input: LaunchInput, commandId = newCommandId()): Orc
   };
 }
 
-/**
- * The secrets.answerRequest payload. `requestId` is the secret request's turn item id. A request without
- * fields has one field named "secret"; no values at all means decline.
- */
 export function secretAnswer(threadId: string, requestId: string, values: Readonly<Record<string, string>>, hasFields: boolean): SecretRequestAnswerInput {
   const filled = Object.fromEntries(Object.entries(values).filter(([, v]) => v.trim().length > 0));
   const base = { threadId: ThreadId.make(threadId), turnItemId: TurnItemId.make(requestId) };
@@ -178,7 +156,6 @@ export function secretAnswer(threadId: string, requestId: string, values: Readon
 
 const rejected = (command: string) => (error: unknown) => (error instanceof NotConnected ? error : new CommandRejected({ command, detail: describeError(error) }));
 
-/** Sends one orchestration command. Failures are CommandRejected (or NotConnected while reconnecting). */
 export const dispatch = (command: OrchestrationV2Command) =>
   Effect.gen(function* () {
     const connection = yield* Connection;
@@ -186,7 +163,6 @@ export const dispatch = (command: OrchestrationV2Command) =>
     return yield* connection.call((rpc) => rpc["orchestration.dispatchCommand"](command)).pipe(Effect.mapError(rejected(command.type)));
   });
 
-/** Starts a thread; resolves with its id. */
 export const launchThread = (input: OrchestrationV2ThreadLaunchInput) =>
   Effect.gen(function* () {
     const connection = yield* Connection;
@@ -194,7 +170,6 @@ export const launchThread = (input: OrchestrationV2ThreadLaunchInput) =>
     return result.threadId;
   });
 
-/** Answers a secret request. The values go straight to T3 and are never logged. */
 export const answerSecretRequest = (input: SecretRequestAnswerInput) =>
   Effect.gen(function* () {
     const connection = yield* Connection;

@@ -7,7 +7,6 @@ import type { ShellState, ThreadShell } from "../src/state/shell.ts";
 
 const at = (m: number) => DateTime.makeUnsafe(Date.UTC(2026, 10, 29, 12, m));
 const t = (m: number) => Date.UTC(2026, 10, 29, 12, m);
-// Fixtures carry only the fields the mapping reads; the casts are test-only.
 const subagent = (id: string, fields: Record<string, unknown> = {}) =>
   ({
     id,

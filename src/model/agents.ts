@@ -1,12 +1,3 @@
-// Agent cards (AgentCardView) for the transcript: provider subagents and delegated threads (the council's
-// reviewers, "hand off to another model"). A card merges whatever sources exist for one agent: the
-// subagent turn item, its record in `projection.subagents`, and its child thread in the shell. Pure;
-// tested in test/agents.test.ts.
-//
-// How the transcript builder uses this:
-// - a run of consecutive `subagent` turn items -> one `agents` row with `subagentCards(items, ...)`;
-// - `childAgentRows(projection, shell)` -> extra `agents` rows for children with no visible item
-//   (delegated threads, records whose item is hidden), merged in by time with `mergeByTime`.
 import * as DateTime from "effect/DateTime";
 import type { ModelSelection, OrchestrationV2Subagent, OrchestrationV2ThreadProjection, OrchestrationV2TurnItem } from "@t3tools/contracts";
 import type { AgentCardView, FamilyMemberView, ModelRef, TranscriptRow } from "../panel/protocol.ts";
@@ -33,10 +24,6 @@ const STATUS: Record<OrchestrationV2Subagent["status"], Status> = {
 
 const isProviderNative = (t: ThreadShell) => t.creationSource === "provider" && t.lineage.relationshipToParent === "subagent";
 
-/**
- * A thread's state as a card status. Provider-native subagent threads have no runs of their own (their
- * shell stays idle), so their real status lives in the parent's subagent record; alone they read done.
- */
 export function threadStatus(child: ThreadShell): Status {
   const state = runStateOf(child);
   if (state === "needs-input") return "waiting";
@@ -47,13 +34,11 @@ export function threadStatus(child: ThreadShell): Status {
   return child.latestRunId === null && !isProviderNative(child) ? "queued" : "done";
 }
 
-/** Effort (Claude) or variant (OpenCode) from a selection's options. */
 function effortOf(selection: ModelSelection): string | null {
   const option = selection.options?.find((o) => o.id === "effort" || o.id === "variant");
   return typeof option?.value === "string" ? option.value : null;
 }
 
-/** The slug is the label until the panel names it from the model catalog. */
 function modelRef(selection: ModelSelection, driver: string): ModelRef {
   return { instanceId: selection.instanceId, model: selection.model, label: selection.model, provider: driver, effort: effortOf(selection) };
 }
@@ -65,10 +50,6 @@ const NUMBERED = /^\d{1,2}[.)]\s+\S/;
 const SEVERITY_BULLET = /^[-*]\s+\**\s*(critical|high|medium|low|p[0-3])\b/i;
 const NO_FINDINGS = /\b(no (findings|issues|problems)( found)?|nothing to (fix|flag)|lgtm)\b/i;
 
-/**
- * Findings in a reviewer's result: top-level numbered items, else severity bullets. Only for cards
- * that read as reviews (the council's reviewers), and null when the text gives no count.
- */
 export function findingsCount(title: string, result: string | null): number | null {
   if (result === null || !REVIEW_TITLE.test(title)) return null;
   const lines = result.split("\n");
@@ -85,7 +66,6 @@ export interface AgentSources {
   readonly child?: ThreadShell | undefined;
 }
 
-/** One card from whichever sources exist. The record is freshest, then the item, then the child thread. */
 export function agentCard({ item, subagent, child }: AgentSources): AgentCardView {
   const origin = subagent?.origin ?? item?.origin;
   const delegated = origin === "app_owned" || (origin === undefined && !(child && isProviderNative(child)));
@@ -117,13 +97,11 @@ export function agentCard({ item, subagent, child }: AgentSources): AgentCardVie
     startedAt,
     completedAt,
     childThreadId: subagent?.childThreadId ?? item?.childThreadId ?? child?.id ?? null,
-    // subagent.stop needs a record with a run; a bare child thread is stopped from inside it.
     canStop: !finished && subagent !== undefined && subagent.runId !== null,
   };
   return findings === null ? card : { ...card, findings };
 }
 
-/** Direct agent children of a thread in the shell: subagent lineage or delegated from it. Forks and side chats are not agents. */
 export function agentChildren(shell: ShellState, threadId: string): ThreadShell[] {
   const children: ThreadShell[] = [];
   for (const thread of shell.threads.values()) {
@@ -134,7 +112,6 @@ export function agentChildren(shell: ShellState, threadId: string): ThreadShell[
   return children;
 }
 
-/** Cards for one run of subagent turn items (one turn), in order, enriched from the records and the shell. */
 export function subagentCards(items: readonly SubagentItem[], projection: Pick<Projection, "subagents">, shell?: ShellState): AgentCardView[] {
   const records = new Map<string, OrchestrationV2Subagent>(projection.subagents.map((s) => [s.id, s]));
   return items.map((item) => {
@@ -144,7 +121,6 @@ export function subagentCards(items: readonly SubagentItem[], projection: Pick<P
   });
 }
 
-/** The run that was going when `at` happened, for grouping children by turn. */
 function runAt(runs: Projection["runs"], at: number): string | null {
   let found: string | null = null;
   for (const run of runs) {
@@ -154,11 +130,6 @@ function runAt(runs: Projection["runs"], at: number): string | null {
   return found;
 }
 
-/**
- * Rows for agents the visible turn items don't show: subagent records whose item isn't visible, and
- * child threads with no record at all (delegated threads, MCP launches). One row per parent run,
- * placed at its first agent. Agents from runs before the loaded window are left for "Load earlier".
- */
 export function childAgentRows(projection: Projection, shell: ShellState | null, threadId: string): AgentsRow[] {
   const visible = new Set<string>();
   const visibleRuns = new Set<string>();
@@ -185,7 +156,6 @@ export function childAgentRows(projection: Projection, shell: ShellState | null,
 
   const groups = new Map<string, { at: number; cards: AgentCardView[] }>();
   for (const { at, runId, card } of extra.sort((a, b) => a.at - b.at)) {
-    // The window can start mid-run: a run with visible items keeps all its agents.
     if (at < windowStart && !(runId !== null && visibleRuns.has(runId))) continue;
     const key = runId ?? `at:${at}`;
     const group = groups.get(key);
@@ -195,7 +165,6 @@ export function childAgentRows(projection: Projection, shell: ShellState | null,
   return [...groups].map(([key, group]) => ({ kind: "agents", id: `agents:${key}`, at: group.at, cards: group.cards }));
 }
 
-/** Inserts extra rows into time-ordered rows: each before the first row that starts after it. */
 export function mergeByTime<R extends { readonly at: number }>(rows: readonly R[], extra: readonly R[]): R[] {
   const pending = [...extra].sort((a, b) => b.at - a.at);
   const merged: R[] = [];
@@ -209,7 +178,6 @@ export function mergeByTime<R extends { readonly at: number }>(rows: readonly R[
   return merged.concat(pending.reverse());
 }
 
-/** A family member's role, from its lineage and how it was created. */
 function roleOf(thread: ThreadShell, rootId: string): FamilyMemberView["role"] {
   if (thread.id === rootId) return "orchestrator";
   if (thread.lineage.sideChat === true) return "sideChat";
@@ -217,11 +185,6 @@ function roleOf(thread: ThreadShell, rootId: string): FamilyMemberView["role"] {
   return isProviderNative(thread) ? "subagent" : "delegated";
 }
 
-/**
- * The family (orchestration.getThreadFamily) as a tree in display order: the root first, then each
- * thread's children by creation time, depth-first. Threads whose parent isn't in the family hang
- * off the root. `records` (parents' `projection.subagents`) give provider-native subagents their status.
- */
 export function familyMembers(threads: readonly ThreadShell[], currentId: string, records: readonly OrchestrationV2Subagent[] = []): FamilyMemberView[] {
   if (threads.length === 0) return [];
   const byChild = new Map<string, OrchestrationV2Subagent>();

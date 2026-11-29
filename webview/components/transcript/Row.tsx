@@ -1,5 +1,3 @@
-// One transcript row, read from the store by id so a patch re-renders only the rows it touched.
-// Each row renders inside an error boundary: one bad row never blanks the panel.
 import { Component, memo, type ReactNode } from "react";
 import type { TranscriptRow } from "../../../src/panel/protocol.ts";
 import { send } from "../../bridge.ts";

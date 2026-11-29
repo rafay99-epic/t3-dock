@@ -1,5 +1,3 @@
-// The model picker: the server's catalog grouped by provider, a filter, and the effort control for the
-// chosen model when it has one. ModelButton is the chip that opens it, in both composers' footers.
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { ComposerModel, ModelOptionView } from "../../../src/panel/protocol.ts";
 import { useStore } from "../../store.ts";
@@ -8,7 +6,6 @@ import { ProviderIcon } from "../icons.tsx";
 
 type Placement = "above" | "below";
 
-/** Options grouped by provider instance, in catalog order. */
 function groups(options: readonly ModelOptionView[]) {
   const byInstance = new Map<string, { label: string; provider: string; options: ModelOptionView[] }>();
   for (const o of options) {
@@ -19,10 +16,6 @@ function groups(options: readonly ModelOptionView[]) {
   return [...byInstance.entries()];
 }
 
-/**
- * A model chip that opens the picker, anchored to the composer box. Shows the provider mark, the model and
- * its effort; `fallback` names what the host will use until the value matches a catalog entry.
- */
 export function ModelButton(props: {
   value: ComposerModel | null;
   fallback: { readonly label: string; readonly provider?: string };
@@ -47,10 +40,7 @@ export function ModelButton(props: {
         aria-expanded={open}
         disabled={props.disabled}
         title={title}
-        // The name can hide in a narrow box (icon only), so the accessible name doesn't rely on it.
         aria-label={`Model: ${title}`}
-        // Keep focus where it is (the picker's filter once open), and since the picker closes on any mousedown
-        // outside it, keep that from reopening it on the click that follows.
         onMouseDown={(e) => {
           e.preventDefault();
           if (open) e.stopPropagation();
@@ -80,7 +70,6 @@ export function ModelButton(props: {
 export function ModelPicker(props: { value: ComposerModel | null; placement: Placement; onPick: (model: ComposerModel) => void; onClose: () => void }) {
   const options = useStore((s) => s.models);
   const [query, setQuery] = useState("");
-  /** The keyboard's row in `flat`; null until the first move, which starts at the current model. */
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const filter = useRef<HTMLInputElement>(null);
@@ -88,7 +77,6 @@ export function ModelPicker(props: { value: ComposerModel | null; placement: Pla
   const optionId = (i: number) => `${baseId}-${i}`;
   const { onClose } = props;
 
-  // Close on a click outside or Escape.
   useEffect(() => {
     const onDown = (e: MouseEvent) => {
       if (e.target instanceof Node && !root.current?.contains(e.target)) onClose();
@@ -104,8 +92,6 @@ export function ModelPicker(props: { value: ComposerModel | null; placement: Pla
     };
   }, [onClose]);
 
-  // Opening the picker is a request to choose: focus the filter once the opening click has settled (the
-  // chip's mousedown doesn't take focus, so nothing moves it back).
   useEffect(() => {
     const frame = requestAnimationFrame(() => filter.current?.focus());
     return () => cancelAnimationFrame(frame);
@@ -115,18 +101,15 @@ export function ModelPicker(props: { value: ComposerModel | null; placement: Pla
   const visible = q ? options.filter((o) => `${o.label} ${o.providerLabel} ${o.model}`.toLowerCase().includes(q)) : options;
   const grouped = groups(visible);
   const flat = grouped.flatMap(([, group]) => group.options);
-  /** Where each group's rows start in `flat`, for option ids and the active row. */
   const starts = grouped.map((_, g) => grouped.slice(0, g).reduce((n, [, group]) => n + group.options.length, 0));
   const current = options.find((o) => o.instanceId === props.value?.instanceId && o.model === props.value?.model);
   const currentEffort = props.value?.effort ?? current?.effort ?? null;
   const active = Math.min(activeIndex ?? (current ? Math.max(0, flat.indexOf(current)) : 0), flat.length - 1);
 
-  // Keep the active row in view (on open that's the current model, which may sit below a long group).
   useEffect(() => {
     if (active >= 0) document.getElementById(`${baseId}-${active}`)?.scrollIntoView({ block: "nearest" });
   }, [active, baseId]);
 
-  /** Keeps the chosen effort when the new model offers it; otherwise the model's default. */
   const pickModel = (o: ModelOptionView) => props.onPick({ instanceId: o.instanceId, model: o.model, effort: currentEffort !== null && o.efforts.includes(currentEffort) ? currentEffort : null });
 
   return (

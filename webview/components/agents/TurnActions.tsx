@@ -1,5 +1,3 @@
-// Turn-level agent actions for a finished turn's summary row: fork the thread at this turn, or open a
-// side chat from it. Dimmed at rest, full strength on hover or keyboard focus (agents.css).
 import { send } from "../../bridge.ts";
 
 export function TurnActions({ runId }: { runId: string }) {

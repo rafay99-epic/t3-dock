@@ -1,7 +1,3 @@
-// t3dock/no-em-dash
-// House style: no em dashes in UI copy, strings or comments. Use a colon, comma, period or "-".
-// Flags the character in string literals (JSX attribute strings included), template text, JSX text
-// and comments.
 import type { TSESTree } from "@typescript-eslint/utils";
 import { createRule } from "../util.ts";
 

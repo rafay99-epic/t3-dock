@@ -6,7 +6,6 @@ import { delivery, launchInput, messageDispatch, secretAnswer, titleFrom } from 
 import { uploadRequest } from "../src/t3/attachments.ts";
 import { findTrigger, imageProblem, keyAction, matchItems, replaceTrigger } from "../webview/components/composer/logic.ts";
 
-// Fixtures carry only the fields the code reads; the casts are test-only.
 const effort = (ids: string[], def: string) => ({ optionDescriptors: [{ id: "effort", label: "Effort", type: "select", options: ids.map((id) => ({ id, label: id, ...(id === def ? { isDefault: true } : {}) })) }] });
 const model = (slug: string, name: string, fields: Record<string, unknown> = {}) => ({ slug, name, isCustom: false, capabilities: effort(["low", "medium", "high", "xhigh"], "medium"), ...fields });
 const provider = (instanceId: string, driver: string, models: unknown[], fields: Record<string, unknown> = {}) =>
@@ -62,7 +61,6 @@ test("switching models: Opus 5.5 to Fable on the same instance sets the model; a
   assert.equal(planModelSwitch(opus, opusHigh), "thread.model-selection.set");
   assert.equal(planModelSwitch(opus, gpt), "provider.switch");
   assert.equal(planModelSwitch(opusHigh, opusHigh), "none");
-  // The same model on a second Claude instance is another provider: a handoff, not a set.
   assert.equal(planModelSwitch(opus, { ...opus, instanceId: gpt.instanceId }), "provider.switch");
 });
 
@@ -140,7 +138,6 @@ test("message.dispatch carries attachments, context records and the picked model
   const [thread, skill] = records;
   assert.ok(thread && "threadId" in thread && thread.threadId === "t-0" && thread.environmentId === "env-1" && thread.label === "Fix image proxy");
   assert.equal(thread.contextId, "thread_t-0");
-  // T3's id alphabet: "posthog:signals" can't be an id as is.
   assert.match(skill?.contextId ?? "", /^[a-z0-9_-]+$/i);
 });
 

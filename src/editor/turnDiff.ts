@@ -1,6 +1,3 @@
-// T3's recorded patches for one turn or a whole thread (orchestration.getTurnDiff / getFullThreadDiff),
-// each with the folder its paths are relative to. Turn counts come from the thread's ready checkpoints
-// (a checkpoint's appRunOrdinal), as T3 web's diff panel reads them. No vscode here.
 import * as path from "node:path";
 import type * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -14,13 +11,11 @@ import { Threads } from "../t3/threads.ts";
 
 export interface PatchSource {
   readonly patch: string;
-  /** The folder the patch's paths are relative to; null when the thread's folder is unknown. */
   readonly root: string | null;
 }
 
 type Projection = Pick<OrchestrationV2ThreadProjection, "checkpoints">;
 
-/** A run's ready checkpoint: its turn count, and whether it changed any file. Undefined until captured. */
 export function runCheckpoint(projection: Projection, runId: string): { readonly turnCount: number; readonly changed: boolean } | undefined {
   const ready = projection.checkpoints.filter((c) => c.runId === runId && c.status === "ready");
   const turnCount = ready.find((c) => c.appRunOrdinal !== null)?.appRunOrdinal;
@@ -28,7 +23,6 @@ export function runCheckpoint(projection: Projection, runId: string): { readonly
   return { turnCount, changed: ready.some((c) => c.files.length > 0 || (c.filesTotal?.count ?? 0) > 0) };
 }
 
-/** The latest ready turn count, the end of a whole-thread diff; null before any. */
 export function latestTurnCount(projection: Projection): number | null {
   let latest: number | null = null;
   for (const c of projection.checkpoints) {
@@ -37,7 +31,6 @@ export function latestTurnCount(projection: Projection): number | null {
   return latest;
 }
 
-/** The thread folder's patch, then each other tracked repository's, skipping empty ones. */
 export function patchSources(diff: Pick<OrchestrationGetTurnDiffResult, "diff" | "repositories">, cwd: string | null): PatchSource[] {
   const sources: PatchSource[] = diff.diff.trim() ? [{ patch: diff.diff, root: cwd }] : [];
   for (const repo of diff.repositories ?? []) {
@@ -47,7 +40,6 @@ export function patchSources(diff: Pick<OrchestrationGetTurnDiffResult, "diff" |
   return sources;
 }
 
-/** Where a thread works: its worktree, else its project's folder. */
 const threadCwd = (threadId: string) =>
   Effect.gen(function* () {
     const shell = yield* SubscriptionRef.get((yield* Shell).state);
@@ -56,7 +48,6 @@ const threadCwd = (threadId: string) =>
     return thread.worktreePath ?? shell.projects.get(thread.projectId)?.workspaceRoot ?? null;
   });
 
-/** Watches the thread until `pick` finds something in its projection, or the timeout passes (None). */
 const firstFromProjection = <A>(threadId: string, pick: (projection: OrchestrationV2ThreadProjection) => A | undefined, timeout: Duration.Input) =>
   Effect.scoped(
     Effect.gen(function* () {
@@ -71,10 +62,6 @@ const firstFromProjection = <A>(threadId: string, pick: (projection: Orchestrati
     }),
   );
 
-/**
- * One run's patches, once its checkpoint is captured (it lands shortly after the run ends). Empty when
- * the run changed no files or no checkpoint shows up within 30 seconds.
- */
 export const turnPatches = (threadId: string, runId: string) =>
   Effect.gen(function* () {
     const checkpoint = yield* firstFromProjection(threadId, (p) => runCheckpoint(p, runId), "30 seconds");
@@ -87,7 +74,6 @@ export const turnPatches = (threadId: string, runId: string) =>
     return patchSources(diff, yield* threadCwd(threadId));
   });
 
-/** Every change the thread made, from its first turn to its latest. Empty before any checkpoint. */
 export const threadPatches = (threadId: string) =>
   Effect.gen(function* () {
     const loaded = yield* firstFromProjection(threadId, (p) => ({ latest: latestTurnCount(p) }), "10 seconds");

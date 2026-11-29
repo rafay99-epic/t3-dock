@@ -1,7 +1,3 @@
-// The Agents overlay: the open thread's whole family (orchestrator, delegated threads, subagents, forks
-// and side chats) with status, click to open; plus the thread's agent actions: hand off to another
-// model, fork, side chat, and merge back (the primary action in a side chat). Escape closes it and
-// focus goes back to the header's Agents button.
 import { useEffect, useRef, useState } from "react";
 import type { FamilyMemberView, ThreadHeaderView } from "../../../src/panel/protocol.ts";
 import { send } from "../../bridge.ts";
@@ -23,7 +19,6 @@ export function FamilyOverlay({ header, members, onClose, onRefresh }: { header:
   const now = useNow(members?.some((m) => isLive(m.status)) ?? false);
   const sideChat = members?.find((m) => m.current)?.role === "sideChat";
 
-  // Focus Close on open; on close, back to the Agents button (AgentsButton.tsx) that opened the overlay.
   useEffect(() => {
     close.current?.focus();
     return () => document.querySelector<HTMLButtonElement>("button.agents-button")?.focus();
@@ -121,7 +116,6 @@ function FamilyRow({ member, now, onOpen }: { member: FamilyMemberView; now: num
   );
 }
 
-/** "Hand off to another model": a task and a model; the host sends delegated_task.request on the open thread's run. */
 function HandOffForm({ header, onDone, onCancel }: { header: ThreadHeaderView; onDone: () => void; onCancel: () => void }) {
   const catalog = useStore((s) => s.models);
   const others = catalog.filter((m) => !(m.instanceId === header.model?.instanceId && m.model === header.model.model));

@@ -1,7 +1,3 @@
-// One live socket to T3: token -> single-use ticket -> typed RPC over T3's contracts. A background
-// loop keeps it up: it reconnects with backoff (1s doubling to 30s, a fresh ticket each time), waits
-// for a token when unpaired, and restarts on demand. Callers never hold a socket: `call` runs one RPC
-// on the current one, and `stream` (re)subscribes on every new socket.
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
@@ -24,7 +20,6 @@ import { fetchSocketTicket } from "./http.ts";
 import { TokenStore } from "./tokens.ts";
 
 const makeRpc = RpcClient.make(WsRpcGroup);
-/** The typed T3 RPC client: one method per WS method, e.g. rpc["orchestration.subscribeShell"]. */
 export type T3Rpc = Effect.Success<typeof makeRpc>;
 
 export class Connection extends Context.Service<
@@ -32,15 +27,10 @@ export class Connection extends Context.Service<
   {
     readonly baseUrl: () => string;
     readonly state: SubscriptionRef.SubscriptionRef<ConnectionState>;
-    /** The live client, None while (re)connecting. A new socket is a new value. */
     readonly client: SubscriptionRef.SubscriptionRef<Option.Option<T3Rpc>>;
-    /** The stored token for the current server. */
     readonly token: Effect.Effect<string | undefined>;
-    /** Runs one RPC on the current socket. */
     readonly call: <A, E>(f: (rpc: T3Rpc) => Effect.Effect<A, E>) => Effect.Effect<A, E | NotConnected>;
-    /** A stream that subscribes on every new socket and pauses while disconnected. */
     readonly stream: <A, E>(f: (rpc: T3Rpc) => Stream.Stream<A, E>) => Stream.Stream<A, E>;
-    /** Drops the socket and connects again now (Retry, URL or token change). */
     readonly restart: Effect.Effect<void>;
   }
 >()("t3dock/Connection") {}
@@ -58,7 +48,6 @@ export const connectionLayer = (baseUrl: () => string) =>
       const tokenChanges = yield* PubSub.subscribe(tokens.changes);
       const kicked = Effect.raceFirst(Queue.take(restarts), PubSub.take(tokenChanges)).pipe(Effect.asVoid);
 
-      /** One socket's life: resolves when it drops or a restart is asked for. */
       const connectOnce = Effect.gen(function* () {
         const url = baseUrl();
         yield* SubscriptionRef.set(state, { kind: "connecting" });
@@ -103,7 +92,6 @@ export const connectionLayer = (baseUrl: () => string) =>
         );
       });
 
-      /** Waits out the backoff (showing a countdown), or less if a restart is asked for. */
       const backoff = (attempt: number, message: string) =>
         Effect.gen(function* () {
           const ms = backoffDelayMs(attempt);

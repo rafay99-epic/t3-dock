@@ -1,6 +1,3 @@
-// VS Code theme variables for gallery pages: every --vscode-* variable the panel's CSS reads, with the
-// values VS Code ships in Dark Modern, Light Modern and Dark High Contrast. `bodyClass` is what VS Code
-// puts on a webview's <body> for that theme kind.
 const fonts = {
   "font-family": "-apple-system, BlinkMacSystemFont, sans-serif",
   "font-size": "13px",
@@ -179,7 +176,6 @@ const highContrast = {
   disabledForeground: "#a5a5a5",
 };
 
-/** CSS declarations for `html`, from a variable map. */
 const css = (vars) =>
   Object.entries({ ...fonts, ...vars })
     .map(([name, value]) => `--vscode-${name}: ${value};`)

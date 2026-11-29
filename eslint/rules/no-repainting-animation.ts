@@ -1,8 +1,3 @@
-// t3dock/no-repainting-animation
-// No continuously repainting animations (shimmer, pulse, infinite loops): they peg the GPU on high
-// refresh displays. Checks CSS inside JS strings, inline style objects and className strings. .css
-// files are checked by scripts/check-css.mjs with the same logic (eslint/css.ts). The codicon spin
-// (`codicon-modifier-spin`) is the one allowed loop.
 import { AST_NODE_TYPES, type TSESTree } from "@typescript-eslint/utils";
 import { animationProblems, REPAINTING_CLASS } from "../css.ts";
 import { createRule, staticText } from "../util.ts";
@@ -40,7 +35,6 @@ export default createRule({
         const text = staticText(node);
         if (text !== null && /animation|@keyframes/i.test(text)) checkCss(node, text);
       },
-      // style={{ animation: "shimmer 1s infinite" }} and CSS-in-JS objects.
       Property(node) {
         const name = keyName(node.key);
         const property = name === null ? undefined : STYLE_KEYS.get(name);
@@ -59,7 +53,6 @@ export default createRule({
   },
 });
 
-/** A string that is a style object's value is checked once, by the Property visitor. */
 function isStyleValue(node: TSESTree.Literal): boolean {
   const parent = node.parent;
   if (parent.type !== AST_NODE_TYPES.Property || parent.value !== node) return false;

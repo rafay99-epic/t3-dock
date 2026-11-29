@@ -1,7 +1,6 @@
 import noEmDash from "./no-em-dash.ts";
 import { syntaxTester } from "../tester.ts";
 
-// Built from the code point so this file stays free of the character itself.
 const DASH = String.fromCodePoint(0x2014);
 
 syntaxTester.run("no-em-dash", noEmDash, {

@@ -1,5 +1,4 @@
 {
-  // The lint rules and their tests: Node only, no DOM or vscode types.
   "extends": "../tsconfig.json",
   "compilerOptions": {
     "types": ["node"]

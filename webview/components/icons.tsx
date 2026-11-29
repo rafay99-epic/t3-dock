@@ -1,6 +1,3 @@
-// One icon vocabulary for the whole panel: run status, context chips and provider marks. Thread rows,
-// agent cards, the family overlay, the composer and the transcript all import from here, so the same
-// state never gets two different icons.
 import type { ContextChipView } from "../../src/panel/protocol.ts";
 
 export type RunStatus = "running" | "waiting" | "queued" | "done" | "failed" | "stopped";
@@ -14,7 +11,6 @@ const STATUS_ICON: Record<RunStatus, string> = {
   stopped: "circle-slash",
 };
 
-/** A run status icon, tinted by `.status-<status>` (panel.css). Pass `label` when no visible word sits next to it. */
 export function StatusIcon({ status, label }: { status: RunStatus; label?: string }) {
   return label === undefined ? (
     <i className={`codicon codicon-${STATUS_ICON[status]} status-${status}`} aria-hidden />
@@ -23,7 +19,6 @@ export function StatusIcon({ status, label }: { status: RunStatus; label?: strin
   );
 }
 
-/** Context chip icons, shared by the composer (ComposerContext kinds) and sent messages (ContextChipView kinds). */
 export const CHIP_ICON: Record<ContextChipView["kind"] | "mention", string> = {
   thread: "comment-discussion",
   skill: "sparkle",
@@ -34,7 +29,6 @@ export const CHIP_ICON: Record<ContextChipView["kind"] | "mention", string> = {
   other: "tag",
 };
 
-/** A provider's mark by driver kind: small SVGs for Claude and Codex, codicons for the rest (never `terminal`, which means a command). */
 export function ProviderIcon({ provider }: { provider: string }) {
   if (provider === "claudeAgent") {
     return (

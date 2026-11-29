@@ -1,16 +1,12 @@
-// Minimal patches between two transcript row lists, so a streamed token sends one row, not the thread.
-// Rows are compared by serialized content; the previous serialization is cached per id. Pure; tested.
 import type { RowsPatch, TranscriptRow } from "../panel/protocol.ts";
 
 export interface RowsSnapshot {
   readonly order: readonly string[];
-  /** id -> JSON of the row last sent. */
   readonly sent: ReadonlyMap<string, string>;
 }
 
 export const emptyRowsSnapshot: RowsSnapshot = { order: [], sent: new Map() };
 
-/** The patch from `previous` to `rows`, and the snapshot to diff against next time. */
 export function diffRows(previous: RowsSnapshot, rows: readonly TranscriptRow[]): { patch: RowsPatch; next: RowsSnapshot } {
   const sent = new Map<string, string>();
   const upsert: TranscriptRow[] = [];

@@ -4,7 +4,6 @@ import * as DateTime from "effect/DateTime";
 import { applyShellItem, emptyShell, groupForTree, isListedThread, runStateOf, type ShellItem, type ThreadShell } from "../src/state/shell.ts";
 
 const at = (m: number) => DateTime.makeUnsafe(Date.UTC(2026, 10, 29, 12, m));
-// Fixtures carry only the fields the reducer reads; the cast is test-only.
 const thread = (id: string, projectId: string, fields: Record<string, unknown> = {}) =>
   ({ id, projectId, title: id, activeRunId: null, pendingRuntimeRequest: null, lastError: null, updatedAt: at(0), archivedAt: null, deletedAt: null, lineage: { relationshipToParent: null, sideChat: false }, ...fields }) as unknown as ThreadShell;
 const item = (x: Record<string, unknown>) => x as unknown as ShellItem;
