@@ -45,10 +45,33 @@ eslint/                       our custom lint rules (performance and safety)
 test/                         node --test over pure model code + replayed thread snapshots
 ```
 
+## Parallel work: file ownership
+
+Shared files are edited with small, anchored additions only (never rewritten): `src/panel/protocol.ts`
+(add your view types and intents), `docs/plan.md` (tick your phase). Each feature owns:
+
+| Feature | Owns |
+|---|---|
+| Reading (phase 2) | `src/model/transcript*.ts`, `src/panel/handlers/reading.ts`, `webview/components/transcript/**`, `webview/components/markdown/**`, `test/transcript*.test.ts`, `test/fixtures/**` |
+| Writing (phase 3) | `src/t3/commands.ts`, `src/t3/attachments.ts`, `src/model/models.ts`, `src/panel/handlers/writing.ts`, `webview/components/composer/**`, `webview/components/header/ModelChip.tsx` |
+| Agents (phase 4) | `src/model/agents.ts`, `src/panel/handlers/agents.ts`, `webview/components/agents/**`, `webview/components/header/AgentsButton.tsx` |
+| Editor (phase 5) | `src/editor/**`, `src/views/**`, `src/follow.ts`, `src/model/threadList.ts`, `src/panel/handlers/editor.ts`, `webview/components/header/PullRequestChip.tsx`, `webview/components/editor/**` |
+| Tooling | `eslint/**`, `eslint.config.mjs`, `.vscode/**`, `package.json` scripts, `test/replay/**` |
+
+Core (me): `src/t3/{connection,shell,threads,http,tokens}.ts`, `src/runtime.ts`, `src/extension.ts`,
+`src/panel/{provider,intents}.ts`, `src/model/{projects,patch,header}.ts`, `webview/{App,main,store,bridge}.tsx?`,
+`webview/components/{ThreadView,threads/ThreadList}.tsx`, `webview/panel.css`. Feature CSS goes in
+`webview/components/<feature>/<feature>.css` (merged at build).
+
+Checks: `node scripts/build.mjs --dev --out=/tmp/<you>`, then
+`T3DOCK_OUT=/tmp/<you> T3DOCK_FOLDER=<folder> [T3DOCK_THREAD=<id>] node test/live/panel.cjs`,
+`T3DOCK_OUT=/tmp/<you> node test/live/preview.mjs /tmp/<you>/p.html`,
+`node test/live/screenshot.mjs /tmp/<you>/p.html /tmp/<you>/shot.png 3000 420 900`.
+
 ## Phases (status)
 
-- [ ] 0 Reset and foundations: drop T3 web port (done), Effect services, logger, errors, tsgo projects, ESLint + custom rules, `pnpm check`, F5 config.
-- [ ] 1 Panel and threads: project match + Add project, thread list, open thread, streaming markdown, Load earlier turns.
+- [x] 0 Reset and foundations: drop T3 web port, Effect services, logger, errors, tsgo projects. (ESLint + custom rules, `pnpm check`, F5 config: Tooling.)
+- [x] 1 Panel and threads: project match, thread list, open thread, streaming markdown, Load earlier turns. (Add project dispatch: Agents.)
 - [ ] 2 Transcript: work groups (auto-collapse), commands + output, edits -> native diff, reasoning, approvals, questions, plans, dividers, turn summary.
 - [ ] 3 Composer: send/steer/queue/stop, model + effort (switch across providers via provider.switch), modes, images, context chips, @thread, $skills, secret requests.
 - [ ] 4 Agents: cards + groups, drill-down, family tree, council, several-models send, delegate (delegated_task.request), fork, side chat, merge back.

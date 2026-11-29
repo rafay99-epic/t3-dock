@@ -8,7 +8,7 @@ import path from "node:path";
 const root = path.resolve(import.meta.dirname, "../..");
 const [out = "/tmp/t3dock-preview.html", messagesPath = "/tmp/t3dock-panel-messages.json"] = process.argv.slice(2);
 const messages = readFileSync(messagesPath, "utf8");
-const asset = (name) => `file://${path.join(root, "out", name)}`;
+const asset = (name) => `file://${path.join(process.env.T3DOCK_OUT ?? path.join(root, "out"), name)}`;
 
 // A subset of VS Code's Dark Modern theme variables, enough to see the panel as it looks in the editor.
 const theme = `

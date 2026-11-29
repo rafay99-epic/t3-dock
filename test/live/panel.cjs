@@ -65,7 +65,9 @@ const vscode = {
 const load = Module._load;
 Module._load = function (request, ...rest) { return request === "vscode" ? vscode : load.call(this, request, ...rest); };
 
-const ext = require(path.join(__dirname, "../../out/extension.cjs"));
+// T3DOCK_OUT=<dir>: a build made with scripts/build.mjs --out=<dir>.
+const bundle = process.env.T3DOCK_OUT ?? path.join(__dirname, "../../out");
+const ext = require(path.join(bundle, "extension.cjs"));
 const logDir = fs.mkdtempSync(path.join(os.tmpdir(), "t3dock-logs-"));
 ext.activate({
   subscriptions: [],
