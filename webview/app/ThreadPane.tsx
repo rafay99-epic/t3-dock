@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { ProviderApprovalDecision, RunAttemptId, RunId, RuntimeRequestId } from "@t3tools/contracts";
 import { CommandId, RuntimeRequestId as RuntimeRequestIdSchema, ThreadId } from "@t3tools/contracts";
 import { toHost } from "./host.ts";
+import { BackgroundWork } from "./thread/BackgroundWork.tsx";
 import { t3, t3Store, useT3 } from "./t3/client.ts";
 import { TimelineContext, type TimelineShared } from "./timeline/context.tsx";
 import { Timeline } from "./timeline/Timeline.tsx";
@@ -82,6 +83,7 @@ export function ThreadPane({ threadId, onClose }: { threadId: string; onClose?: 
       {shared && timeline ? (
         <TimelineContext value={shared}>
           <Timeline rows={timeline.rows} hasEarlier={timeline.historyCursor !== null} onLoadEarlier={() => t3.loadOlder(threadId)} />
+          <BackgroundWork projection={timeline.projection} onOpenThread={shared.onOpenThread} onStop={() => t3.stopThread(threadId)} />
         </TimelineContext>
       ) : (
         <div className="flex flex-1 items-center justify-center text-muted-foreground text-sm">Loading thread...</div>

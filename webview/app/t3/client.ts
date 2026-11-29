@@ -5,6 +5,7 @@ import * as Schema from "effect/Schema";
 import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
 import {
+  CommandId,
   ORCHESTRATION_PROTOCOL_HEADER,
   ORCHESTRATION_PROTOCOL_VERSION_TEXT,
   OrchestrationV2ThreadHistoryPage,
@@ -98,6 +99,16 @@ class T3Client {
   /** The bearer token, for HTTP calls components make themselves (uploads, history). */
   get authorization(): string {
     return `Bearer ${this.token}`;
+  }
+
+  /**
+   * Stops a thread: its run, background work and delegated tasks (T3's thread.stop, which
+   * interruptThreadTurn uses on servers with the threadStop capability).
+   */
+  async stopThread(threadId: string): Promise<void> {
+    await this.call((rpc) =>
+      rpc["orchestration.dispatchCommand"]({ type: "thread.stop", commandId: CommandId.make(crypto.randomUUID()), threadId: ThreadId.make(threadId) }),
+    );
   }
 
   /** Keeps a thread's stream open while held; returns the release function. */
