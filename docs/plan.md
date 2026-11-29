@@ -1,63 +1,74 @@
-# T3 Dock build plan
+# T3 Dock v1: implementation plan
 
-T3 is never modified. The extension is one more client of the server.
+The approved plan, with flows, mockups and decisions, is `docs/plan.html` (approved 2026-11-29). This file is
+the map for building it. T3 is never modified; the extension is one more client of the server.
 
-## v0.3: T3's own UI in one editor tab (current)
+## Decisions (settled)
 
-Direction (2026-11-29, revised): a native-feeling editor extension, like the Claude Code extension,
-with T3's look and behavior. The tab is scoped to the project open in the editor: its threads (home),
-then a thread rendered the T3 way (auto-collapsed commands and subagents, delegation, handoffs, model
-and provider icons), and a side pane where a child thread opens. No all-projects sidebar, no
-WebAssembly. T3's layout and accents on the editor's background and fonts; light or dark follows the
-editor theme. Same in VS Code and Cursor (editor tab).
+- **D1 placement:** sidebar webview view. VS Code: secondary (right) sidebar. Cursor: activity bar (left);
+  Cursor reserves the right side for its agent. Draggable to the bottom panel. Coexists with other extensions.
+- **D2 protocol:** keep only T3's contracts + thread stream reducer (`scripts/sync-t3.mjs`, `vendor/t3`).
+  Everything else is ours. No T3 UI code, no Tailwind, no WebAssembly.
+- **D3 look:** native. Colors and fonts from the editor theme (`--vscode-*`), codicons.
+- **D4 order:** phases 0-5, all built. Reading (2) then writing (3).
+- `delegated_task.request` is accepted from a client (confirmed by the user): "hand this to another model".
 
-How:
+## Layout
 
-- **Vendor T3's client code at the server tag** (`scripts/sync-t3.mjs <tag>`), the same idea as contracts.
-  The script copies the import closure of a short entry list (session-logic, MessagesTimeline.logic,
-  the thread stream reducer) from `apps/web/src` and `packages/*` into `vendor/t3/`, keeping T3's paths.
-  `vendor/t3/packages/*` are linked as `@t3tools/*` packages, so imports resolve unchanged; `~/` maps to
-  `vendor/t3/apps/web/src`. Never hand-edit `vendor/t3`; fix things in shims or in our code.
-- **The webview is a T3 client.** T3 answers CORS with `*`, so the webview opens its own socket and HTTP
-  calls with the token the host hands it. It runs the same pipeline as T3 web:
-  thread stream -> `applyThreadStreamItem` -> `deriveTimelineEntriesFromVisibleTurnItems` ->
-  `deriveMessagesTimelineRows` -> rows.
-- **Row components are ported by hand** from T3 web (TimelineUserMessageRow, TimelineAssistantRows,
-  TimelineWorkGroupRows, TimelineWorkEntryRow, V2LifecycleRow/TimelineV2EventRow, approvals, composer)
-  keeping T3's markup and Tailwind classes. T3's `index.css` tokens are vendored; Tailwind v4 builds the
-  webview CSS. Icons are lucide-react, like T3.
-- **The host keeps the editor side:** pairing and the token (SecretStorage), status bar, approval
-  notifications, follow mode, opening files and native diffs, and the command that opens the T3 tab.
+```
+src/                          extension host (Node). Effect services wired in runtime.ts
+  extension.ts                activate: runtime, views, commands
+  runtime.ts                  ManagedRuntime from the service layers
+  errors.ts                   Data.TaggedError types (AuthRejected, ServerUnreachable, CommandRejected, ...)
+  config.ts                   settings: url, logLevel, follow, devtools
+  log/                        Effect Logger -> LogOutputChannel + rotating JSONL file, token redaction
+  t3/                         talking to T3
+    connection.ts             token -> ticket -> socket -> typed RPC; ConnectionState; reconnect Schedule
+    shell.ts                  projects + thread shells (subscribeShell)
+    threads.ts                ref-counted thread streams (T3 reducer), history paging
+    commands.ts               every dispatch: send/steer/queue/stop/approve/answer/secrets/launch/fork/switch/delegate/PR
+    attachments.ts            image uploads (attachments.createUploadUrl)
+  model/                      pure functions, unit tested
+    projects.ts               open folders -> T3 projects
+    threadList.ts             shell -> this project's rows + status
+    transcript.ts             projection -> TranscriptRow[] (our own view model)
+    patch.ts                  row lists -> minimal patches for the panel
+  panel/
+    protocol.ts               Effect Schemas for host <-> panel messages (shared with webview/)
+    provider.ts               WebviewViewProvider: html/CSP, decode intents, push patches
+  editor/                     diff, follow mode, Keep/Undo review, status bar, notifications, terminal, PR
+webview/                      the panel (React, plain). Renders patches, sends intents
+  main.tsx, App.tsx, store.ts, bridge.ts
+  components/                 ThreadList, Transcript + rows, Composer, AgentCard, ...
+  panel.css                   theme variables + codicons
+eslint/                       our custom lint rules (performance and safety)
+test/                         node --test over pure model code + replayed thread snapshots
+```
 
-Phases (commit each):
+## Phases (status)
 
-1. Vendoring (sync-t3.mjs, linked packages, shims) and the browser T3 client in the webview.
-2. Sidebar by project (folders, status icons, add project, new thread) and the thread timeline rows.
-3. Composer: send, steer, queue, stop, model and mode, image upload (`attachments.createUploadUrl`)
-   and image display (`assets.createUrl`).
-4. Side pane for child threads, background work (`pendingBackgroundTasks`), live command output
-   (`subscribeCommandOutput`), history paging and virtualized rows, draft screen for new threads.
-5. Editor glue: file links open in the editor, diffs open natively, follow mode.
+- [ ] 0 Reset and foundations: drop T3 web port (done), Effect services, logger, errors, tsgo projects, ESLint + custom rules, `pnpm check`, F5 config.
+- [ ] 1 Panel and threads: project match + Add project, thread list, open thread, streaming markdown, Load earlier turns.
+- [ ] 2 Transcript: work groups (auto-collapse), commands + output, edits -> native diff, reasoning, approvals, questions, plans, dividers, turn summary.
+- [ ] 3 Composer: send/steer/queue/stop, model + effort (switch across providers via provider.switch), modes, images, context chips, @thread, $skills, secret requests.
+- [ ] 4 Agents: cards + groups, drill-down, family tree, council, several-models send, delegate (delegated_task.request), fork, side chat, merge back.
+- [ ] 5 Editor glue: PR chips + watching, inline Keep/Undo, follow mode, run in terminal, Simple Browser, keybindings, palette.
 
 ## Protocol facts (T3 0.1.12-nightly.20261122.5085)
 
 - Pair: POST /oauth/token (token-exchange grant, environment-bootstrap subject) -> 30 day bearer.
 - Socket: POST /api/auth/websocket-ticket/rpc, then /ws?wsTicket=..&orchestrationProtocol=2. Effect RPC, JSON.
-- CORS: `access-control-allow-origin: *` on HTTP routes, so a webview can call T3 directly.
+- HTTP JSON must be decoded with `Schema.toCodecJson(schema)`.
 - Shell: orchestration.subscribeShell -> snapshot | project.updated/removed | thread.updated/removed | snapshot-required.
-- Thread: orchestration.subscribeThread -> snapshot | event (applyThreadStreamItem); render projection.visibleTurnItems.
-- Send: dispatchCommand message.dispatch, dispatchMode start_immediately | queue_after_active | steer_active{targetRunId} | restart_active{targetRunId}.
-- Stop: run.interrupt. Approve: runtime-request.respond (accept | acceptForSession | acceptAlways | decline | cancel).
-- Restore: checkpoint.rollback. New thread: orchestration.launchThread.
-- Diff: getTurnDiff / getFullThreadDiff return unified git patches.
-- Images: attachments.createUploadUrl -> POST bytes to the relative URL -> message.dispatch attachments[{type,id,name,mimeType,sizeBytes}].
-  Display: assets.createUrl({resource:{_tag:"attachment",attachmentId}}) -> signed relative URL.
-- Agents: subagent turn items + projection.subagents; orchestration.getThreadFamily for the whole tree;
-  thread.lineage.relationshipToParent and thread.delegatedFrom mark child threads (T3 lists them only under the parent).
-- Background: thread.pendingBackgroundTasks (subagent | command | monitor | background_task).
-- Commands: orchestration.getTurnItem for withheld output, orchestration.subscribeCommandOutput for live output.
-
-## Editors
-
-VS Code supports `viewsContainers.secondarySidebar`. Cursor reserves it for its own agent, so the T3 tab
-lives in the editor area in both editors.
+- Thread: orchestration.subscribeThread {acceptBoundedSnapshot} -> snapshot | event; history via
+  GET /api/orchestration/threads/:id/history?cursor (applyThreadHistoryPage).
+- Send: message.dispatch (deliveryIntent auto|steer|restart; dispatchMode queue_after_active to queue), context.records
+  (thread / skill / file records), attachments, modelSelection. Stop: thread.stop. Approve: runtime-request.respond.
+- Model: thread.model-selection.set (same provider), provider.switch (cross provider, context handoff).
+- Modes: thread.runtime-mode.set, thread.interaction-mode.set (plan).
+- Launch: orchestration.launchThread. Fork/side chat: thread.fork {sideChat}; merge: thread.merge_back.
+- Agents: subagent turn items + projection.subagents; orchestration.getThreadFamily; delegated_task.request;
+  subagent.stop. Child threads: lineage.relationshipToParent, delegatedFrom.
+- Secrets: secrets.answerRequest. Images: attachments.createUploadUrl -> POST bytes; assets.createUrl to display.
+- PRs: thread.pull-request.link / .watch / .sync / .unlink.
+- Projects: projects.mutate {project.create}.

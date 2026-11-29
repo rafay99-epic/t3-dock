@@ -1,0 +1,801 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>T3 Dock Plan</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #000;
+  --panel: #0c0c0c;
+  --raised: #141414;
+  --line: #222;
+  --line-soft: #1a1a1a;
+  --fg: #f2f2f2;
+  --muted: #9a9a9a;
+  --faint: #6e6e6e;
+  --blue: #6aa5ff;
+  --green: #4fd1a1;
+  --amber: #f2c14e;
+  --red: #ff7a7a;
+  --violet: #b9a6ff;
+  --sans: "IBM Plex Sans", -apple-system, system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  --w: 1080px;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.6 var(--sans); }
+a { color: var(--blue); }
+code, pre { font-family: var(--mono); font-size: 13px; }
+:not(pre) > code { background: var(--raised); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
+pre { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; overflow-x: auto; line-height: 1.5; }
+:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+
+.layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 40px; max-width: calc(var(--w) + 260px); margin: 0 auto; padding: 40px 24px 64px; }
+nav.toc { position: sticky; top: 24px; align-self: start; font-size: 13px; }
+nav.toc p { color: var(--faint); font: 500 11px var(--mono); letter-spacing: .08em; margin: 0 0 8px; }
+nav.toc a { display: block; color: var(--muted); text-decoration: none; padding: 3px 0; }
+nav.toc a:hover { color: var(--fg); }
+main { min-width: 0; }
+h1 { font-size: 30px; font-weight: 600; letter-spacing: -.01em; margin: 0 0 8px; }
+.lede { color: var(--muted); font-size: 17px; max-width: 760px; margin: 0 0 24px; }
+h2 { font-size: 21px; font-weight: 600; margin: 52px 0 6px; padding-top: 12px; border-top: 1px solid var(--line-soft); }
+h2 .n { font: 500 13px var(--mono); color: var(--faint); margin-right: 10px; }
+h3 { font-size: 16px; font-weight: 600; margin: 26px 0 6px; }
+.sub { color: var(--muted); margin: 0 0 14px; max-width: 780px; }
+p, li { max-width: 800px; }
+ul { padding-left: 20px; }
+li + li { margin-top: 4px; }
+.tag { font: 500 11px var(--mono); padding: 1px 6px; border-radius: 4px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+.tag.keep { color: var(--green); border-color: #1d4a3b; }
+.tag.drop { color: var(--red); border-color: #4a2020; }
+.tag.new { color: var(--blue); border-color: #1c3557; }
+.tag.verify { color: var(--amber); border-color: #4a3a12; }
+
+.callout { border: 1px solid var(--line); border-left: 3px solid var(--amber); background: var(--panel); border-radius: 8px; padding: 14px 16px; margin: 16px 0; }
+.callout.blue { border-left-color: var(--blue); }
+.callout.green { border-left-color: var(--green); }
+.callout h4 { margin: 0 0 6px; font-size: 14px; }
+.callout p, .callout ul { margin: 6px 0 0; }
+
+table { width: 100%; border-collapse: collapse; font-size: 14px; margin: 10px 0 6px; }
+th, td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid var(--line-soft); }
+th { color: var(--faint); font: 500 12px var(--mono); letter-spacing: .04em; border-bottom-color: var(--line); }
+td:first-child { white-space: nowrap; }
+.tablewrap { overflow-x: auto; }
+
+.grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+.card h4 { margin: 0 0 4px; font-size: 14px; }
+.card p { margin: 4px 0 0; font-size: 14px; color: var(--muted); }
+
+/* flow steps */
+ol.flow { list-style: none; padding: 0; margin: 10px 0; counter-reset: s; }
+ol.flow > li { counter-increment: s; position: relative; padding: 8px 0 8px 40px; border-left: 1px solid var(--line); margin-left: 12px; max-width: 820px; }
+ol.flow > li::before { content: counter(s); position: absolute; left: -12px; top: 8px; width: 24px; height: 24px; border-radius: 50%; background: var(--raised); border: 1px solid var(--line); display: grid; place-items: center; font: 500 12px var(--mono); color: var(--muted); }
+ol.flow > li:last-child { border-left-color: transparent; }
+
+/* sidebar mockups */
+.mocks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 14px 0; }
+.mock { background: #0b0b0d; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; display: flex; flex-direction: column; min-height: 520px; font-size: 12.5px; }
+.mock .cap { font: 500 11px var(--mono); color: var(--faint); padding: 6px 10px; border-bottom: 1px solid var(--line-soft); }
+.mhead { display: flex; align-items: center; gap: 6px; padding: 8px 10px; border-bottom: 1px solid var(--line-soft); }
+.mhead b { font-weight: 600; font-size: 12.5px; }
+.mhead .sp { flex: 1; }
+.ib { width: 22px; height: 22px; border-radius: 5px; display: grid; place-items: center; color: var(--muted); }
+.ib:hover { background: #1a1a1d; }
+svg.i { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.row { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 6px; margin: 1px 6px; }
+.row:hover { background: #141418; }
+.row.on { background: #1a1a20; }
+.row .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row .m { color: var(--faint); font-size: 11.5px; }
+.dot { width: 7px; height: 7px; border-radius: 50%; flex: none; }
+.sec { padding: 10px 10px 4px; color: var(--faint); font: 500 10.5px var(--mono); letter-spacing: .06em; }
+.banner { margin: 8px; border: 1px dashed #333; border-radius: 8px; padding: 9px 10px; color: var(--muted); }
+.banner b { color: var(--fg); font-weight: 500; }
+.btn { display: inline-flex; align-items: center; gap: 5px; margin-top: 7px; padding: 4px 9px; border-radius: 6px; background: var(--fg); color: #000; font-weight: 500; font-size: 12px; }
+.tl { flex: 1; padding: 10px; display: flex; flex-direction: column; gap: 8px; overflow: hidden; }
+.ub { align-self: flex-end; max-width: 85%; background: #1c1c20; border-radius: 12px 12px 4px 12px; padding: 7px 10px; }
+.chip { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: var(--muted); border: 1px solid var(--line); border-radius: 5px; padding: 1px 6px; margin: 4px 4px 0 0; }
+.as { color: #ddd; line-height: 1.55; }
+.wl { display: flex; align-items: center; gap: 6px; color: var(--muted); }
+.wl .chev { margin-left: auto; color: var(--faint); }
+.mono { font-family: var(--mono); font-size: 11.5px; color: #ccc; }
+.agent { border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; display: flex; gap: 8px; align-items: center; background: #0f0f12; }
+.av { width: 20px; height: 20px; border-radius: 50%; background: #1d1d22; display: grid; place-items: center; font: 600 8.5px var(--sans); position: relative; flex: none; }
+.av i { position: absolute; right: -1px; bottom: -1px; width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid #0f0f12; }
+.agent .tx { flex: 1; min-width: 0; }
+.agent .tx div:first-child { font-weight: 500; font-size: 12px; }
+.agent .tx div:last-child { color: var(--faint); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.appr { border: 1px solid #4a3a12; border-radius: 8px; padding: 7px 9px; background: #14110a; }
+.appr .acts { display: flex; gap: 10px; margin-top: 5px; font-weight: 500; }
+.comp { margin: 8px; border: 1px solid #262629; border-radius: 12px; background: #111114; }
+.comp .in { padding: 9px 10px 4px; color: var(--faint); }
+.comp .ft { display: flex; align-items: center; gap: 6px; padding: 4px 8px 8px; color: var(--muted); font-size: 11.5px; }
+.comp .ft .sp { flex: 1; }
+.send { width: 24px; height: 24px; border-radius: 50%; background: var(--blue); display: grid; place-items: center; color: #000; }
+.crumb { display: flex; align-items: center; gap: 5px; color: var(--muted); }
+
+/* architecture svg */
+.diagram { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px; margin: 12px 0; }
+.diagram svg { width: 100%; height: auto; display: block; }
+
+/* decisions */
+.decision { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; margin: 12px 0; }
+.decision h4 { margin: 0 0 8px; font-size: 14px; }
+.opt { display: flex; gap: 10px; padding: 6px 0; border-top: 1px solid var(--line-soft); font-size: 14px; }
+.opt:first-of-type { border-top: 0; }
+.opt .k { font: 500 12px var(--mono); color: var(--faint); min-width: 22px; }
+.opt.rec .k { color: var(--green); }
+.opt.rec b::after { content: " (recommended)"; color: var(--green); font-weight: 500; font-size: 12px; }
+
+footer { margin-top: 56px; padding-top: 16px; border-top: 1px solid var(--line-soft); color: var(--faint); font-size: 12px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
+footer button { background: none; border: 1px solid var(--line); color: var(--muted); border-radius: 6px; padding: 5px 10px; font: inherit; cursor: pointer; }
+
+@media (max-width: 980px) { .mocks, .grid3 { grid-template-columns: 1fr; } }
+@media (max-width: 760px) {
+  .layout { grid-template-columns: 1fr; padding: 24px 16px 48px; }
+  nav.toc { position: static; }
+  .grid2 { grid-template-columns: 1fr; }
+}
+@media print {
+  :root { --bg: #fff; --panel: #f6f6f6; --raised: #eee; --line: #ccc; --line-soft: #ddd; --fg: #111; --muted: #444; --faint: #666; }
+  nav.toc, footer button { display: none; }
+  .layout { grid-template-columns: 1fr; }
+  .mock, .diagram, .card, .decision, .callout { break-inside: avoid; }
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="hist" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></symbol>
+    <symbol id="back" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+    <symbol id="chev" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+    <symbol id="term" viewBox="0 0 24 24"><polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/></symbol>
+    <symbol id="file" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v5h5"/></symbol>
+    <symbol id="at" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8"/></symbol>
+    <symbol id="clip" viewBox="0 0 24 24"><path d="m16 6-8.4 8.6a2 2 0 0 0 2.8 2.8l8.4-8.6a4 4 0 1 0-5.6-5.6l-8.4 8.5a6 6 0 1 0 8.5 8.5l8.4-8.5"/></symbol>
+    <symbol id="up" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></symbol>
+    <symbol id="shield" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.7 9a1 1 0 0 1-.6 0C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.2-2.7a1.2 1.2 0 0 1 1.6 0C14.5 3.8 17 5 19 5a1 1 0 0 1 1 1z"/></symbol>
+    <symbol id="folder" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.7-.9L9.6 3.9A2 2 0 0 0 7.9 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></symbol>
+    <symbol id="git" viewBox="0 0 24 24"><line x1="6" x2="6" y1="3" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></symbol>
+  </defs>
+</svg>
+
+<div class="layout">
+<nav class="toc" aria-label="Contents">
+  <p>CONTENTS</p>
+  <a href="#vision">1. Vision</a>
+  <a href="#reset">2. What we keep and drop</a>
+  <a href="#surfaces">3. Editor surfaces</a>
+  <a href="#arch">4. Architecture</a>
+  <a href="#mock">5. Sidebar mockups</a>
+  <a href="#flows">6. Flows</a>
+  <a href="#render">7. Rendering</a>
+  <a href="#agents">8. Agents</a>
+  <a href="#borrow">9. Borrowed from T3</a>
+  <a href="#longthreads">10. Long threads</a>
+  <a href="#eng">11. Engineering</a>
+  <a href="#maint">12. Keeping up with T3</a>
+  <a href="#phases">13. Phases</a>
+  <a href="#decide">14. Decisions</a>
+  <a href="#risks">15. Risks</a>
+</nav>
+
+<main>
+<h1>T3 Dock: plan</h1>
+<p class="lede">A Cursor-style chat sidebar for VS Code and Cursor, driven by your own T3 Code server. One connection streams everything; every component is built for the editor, not copied from T3 web. Final version for approval: all four decisions are settled, and all six phases (0 to 5) get built.</p>
+
+<div class="callout green">
+  <h4>The short version</h4>
+  <ul>
+    <li>A sidebar panel, like Cursor's agent pane, that shows <b>only the project you have open</b>.</li>
+    <li>The extension holds <b>one connection</b> to T3 (the pairing you already have) and streams threads to a small renderer in the panel.</li>
+    <li><b>Our own components</b>, styled with the editor's theme and icons, so it feels native. T3 web and the desktop app are the reference for what to show, not code to copy.</li>
+    <li>Wherever the editor already has a better tool, we use it: native diffs, the terminal, the command palette, notifications, file pickers.</li>
+    <li><b>Built to be debugged:</b> Effect for the extension's logic with typed errors, strict type checking, custom lint rules for performance, and logs you can read after something breaks.</li>
+    <li>It sits next to Cursor's own agent and any other extension; it doesn't touch or disable them.</li>
+    <li><b>One source of truth:</b> everything lives on your T3 server, so a change made in T3 web or on your phone shows up in the panel, and the other way round. Server setup (providers, your CLI proxy) stays in T3.</li>
+  </ul>
+</div>
+
+<h2 id="vision"><span class="n">01</span>Vision</h2>
+<p class="sub">Use VS Code or Cursor as the editor, and T3 as the harness, instead of the Claude Code extension.</p>
+<div class="grid3">
+  <div class="card"><h4>Project first</h4><p>Open manzil-platform, open the panel, see manzil-platform's threads. A new thread you or anything else starts in that project shows up live.</p></div>
+  <div class="card"><h4>Clean transcripts</h4><p>Text reads cleanly. Commands, searches and edits fold into one line each run, and subagents and delegated work collapse into cards you can open.</p></div>
+  <div class="card"><h4>Feels like the editor</h4><p>Theme colors, codicons, keyboard shortcuts, native diffs and pickers. No second app inside the editor.</p></div>
+</div>
+
+<h2 id="reset"><span class="n">02</span>What we keep and drop</h2>
+<p class="sub">The current branch has two attempts: a native v0.2 and a T3 web port. This plan keeps the protocol and editor plumbing, and drops every piece of T3's UI.</p>
+<div class="tablewrap"><table>
+  <thead><tr><th>Piece</th><th>Status</th><th>Why</th></tr></thead>
+  <tbody>
+    <tr><td>Pairing, token in the editor's secret storage, reconnect with backoff</td><td><span class="tag keep">keep</span></td><td>Works, and is the "existing connection" you asked for.</td></tr>
+    <tr><td>T3's contracts (message schemas) + its thread stream reducer</td><td><span class="tag keep">keep</span></td><td>The protocol itself. Typed messages, and applying stream events the way the server expects. No UI in these. See decision D2.</td></tr>
+    <tr><td>Status bar, approval notifications, native diff from patches, follow mode</td><td><span class="tag keep">keep</span></td><td>Editor-native already.</td></tr>
+    <tr><td>Everything T3 web: timeline logic, sidebar, composer ports, Tailwind CSS, client-runtime presentation</td><td><span class="tag drop">drop</span></td><td>You don't want T3's structure. About 270 vendored files go.</td></tr>
+    <tr><td>The full-screen T3 tab and its webview client with its own socket</td><td><span class="tag drop">drop</span></td><td>Back to one connection, owned by the extension. The panel never sees the token.</td></tr>
+    <tr><td>The current thread tree in the activity bar</td><td><span class="tag drop">drop</span></td><td>The panel lists the project's threads itself (Cursor style). One list, not two.</td></tr>
+  </tbody>
+</table></div>
+
+<h2 id="surfaces"><span class="n">03</span>Editor surfaces</h2>
+<p class="sub">Which part of the editor does what. VS Code and Cursor differ in one place: Cursor reserves the right sidebar for its own agent.</p>
+<div class="tablewrap"><table>
+  <thead><tr><th>Surface</th><th>Used for</th><th>Notes</th></tr></thead>
+  <tbody>
+    <tr><td>Chat panel (webview view)</td><td>Thread list, transcript, composer</td><td>VS Code: right sidebar. Cursor: left sidebar (activity bar icon), or the bottom panel. See D1.</td></tr>
+    <tr><td>Command palette and Quick Pick</td><td>Switch thread, switch model, attach a thread or file, add a project</td><td>Native, searchable and keyboard-first. Also reachable from buttons in the panel.</td></tr>
+    <tr><td>Diff editor, multi-file diff</td><td>Agent edits per file, per turn, per thread</td><td>Real file on the right so you keep editing.</td></tr>
+    <tr><td>Integrated terminal</td><td>"Run this command myself", watching long output</td><td>Instead of a terminal inside the panel.</td></tr>
+    <tr><td>Simple Browser</td><td>Previews the agent opens (dev server URLs)</td><td>Replaces T3's preview browser.</td></tr>
+    <tr><td>Notifications, status bar, badge</td><td>Approvals, questions, run finished, "running 4m"</td><td>Only when the panel isn't already showing it.</td></tr>
+    <tr><td>Editor decorations and CodeLens</td><td>Highlight lines an agent just changed; <b>Keep</b> / <b>Undo</b> on each changed block</td><td>Phase 5. Undo reverts that block in your file from T3's recorded patch.</td></tr>
+  </tbody>
+</table></div>
+
+<h2 id="arch"><span class="n">04</span>Architecture</h2>
+<p class="sub">The extension owns the connection and the state. The panel is a renderer: it gets a compact view model and sends back intents.</p>
+<div class="diagram">
+<svg viewBox="0 0 980 300" role="img" aria-label="Architecture: T3 server, extension host, panel">
+  <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#777"/></marker></defs>
+  <rect x="10" y="40" width="200" height="220" rx="10" fill="#101014" stroke="#2a2a2f"/>
+  <text x="110" y="68" fill="#f2f2f2" font-size="15" font-weight="600" text-anchor="middle" font-family="IBM Plex Sans, sans-serif">T3 server</text>
+  <foreignObject x="24" y="82" width="172" height="170"><div xmlns="http://www.w3.org/1999/xhtml" style="color:#9a9a9a;font:12.5px/1.5 IBM Plex Sans,sans-serif">Already running on your Mac. Agents, providers, worktrees, subagents and delegation all live here. Untouched.</div></foreignObject>
+
+  <rect x="300" y="20" width="360" height="260" rx="10" fill="#101014" stroke="#2a2a2f"/>
+  <text x="480" y="48" fill="#f2f2f2" font-size="15" font-weight="600" text-anchor="middle" font-family="IBM Plex Sans, sans-serif">Extension host</text>
+  <g font-family="IBM Plex Sans, sans-serif" font-size="12.5">
+    <rect x="320" y="62" width="320" height="40" rx="6" fill="#16161b" stroke="#2a2a2f"/><text x="336" y="87" fill="#ddd">Connection: pairing, ticket, socket, reconnect</text>
+    <rect x="320" y="110" width="320" height="40" rx="6" fill="#16161b" stroke="#2a2a2f"/><text x="336" y="135" fill="#ddd">Project scope + shell (threads, statuses)</text>
+    <rect x="320" y="158" width="320" height="40" rx="6" fill="#16161b" stroke="#2a2a2f"/><text x="336" y="183" fill="#ddd">Thread streams (T3's reducer) per open thread</text>
+    <rect x="320" y="206" width="320" height="56" rx="6" fill="#15201b" stroke="#1d4a3b"/><text x="336" y="229" fill="#cfeee2">Transcript builder: our own view model</text><text x="336" y="248" fill="#8fb8a6" font-size="11.5">rows, groups, agent cards, approvals</text>
+  </g>
+
+  <rect x="750" y="40" width="220" height="220" rx="10" fill="#101014" stroke="#2a2a2f"/>
+  <text x="860" y="68" fill="#f2f2f2" font-size="15" font-weight="600" text-anchor="middle" font-family="IBM Plex Sans, sans-serif">Chat panel</text>
+  <foreignObject x="764" y="82" width="192" height="170"><div xmlns="http://www.w3.org/1999/xhtml" style="color:#9a9a9a;font:12.5px/1.5 IBM Plex Sans,sans-serif">React renderer with our components, editor theme variables and codicons. No token, no socket. Renders patches; sends intents (send, stop, approve, open diff).</div></foreignObject>
+
+  <line x1="212" y1="130" x2="298" y2="130" stroke="#777" stroke-width="1.5" marker-end="url(#ar)" marker-start="url(#ar)"/>
+  <text x="255" y="120" fill="#9a9a9a" font-size="11" text-anchor="middle" font-family="IBM Plex Mono, monospace">one WS</text>
+  <line x1="662" y1="160" x2="748" y2="160" stroke="#777" stroke-width="1.5" marker-end="url(#ar)"/>
+  <text x="705" y="150" fill="#9a9a9a" font-size="11" text-anchor="middle" font-family="IBM Plex Mono, monospace">patches</text>
+  <line x1="748" y1="200" x2="662" y2="200" stroke="#777" stroke-width="1.5" marker-end="url(#ar)"/>
+  <text x="705" y="218" fill="#9a9a9a" font-size="11" text-anchor="middle" font-family="IBM Plex Mono, monospace">intents</text>
+</svg>
+</div>
+<ul>
+  <li><b>Why the host builds the view model:</b> one socket and one copy of state, however many panels are open. The token never reaches the webview. Heavy derivation runs once, and only small patches cross to the panel.</li>
+  <li><b>Transcript builder</b> is the heart of the work and is ours: plain functions from T3's turn items to our rows (section 7), unit-tested with real thread snapshots.</li>
+  <li><b>Patches, not snapshots:</b> while streaming, only the changed rows cross to the panel (append a token, update a card), so long threads stay smooth.</li>
+  <li><b>Written with Effect:</b> each box in the host is an Effect service (section 11), so the connection, streams and retries read as one pipeline with typed errors instead of callbacks.</li>
+</ul>
+
+<h2 id="mock"><span class="n">05</span>Sidebar mockups</h2>
+<p class="sub">Shape only, to anchor the flows; the visual design gets its own mock round before code (your rule). Narrow like a real sidebar.</p>
+<div class="mocks">
+  <div class="mock">
+    <div class="cap">A · Threads for this project</div>
+    <div class="mhead"><svg class="i"><use href="#folder"/></svg><b>manzil-web</b><span class="sp"></span><span class="ib" title="New thread"><svg class="i"><use href="#plus"/></svg></span></div>
+    <div class="sec">ACTIVE</div>
+    <div class="row on"><span class="dot" style="background:var(--blue)"></span><span class="t">Deploy app to Cloudflare</span><span class="m">running</span></div>
+    <div class="row"><span class="dot" style="background:var(--amber)"></span><span class="t">WhatsApp feedback fix</span><span class="m">approval</span></div>
+    <div class="row"><span class="dot" style="background:var(--violet)"></span><span class="t">Unify icon weights</span><span class="m">question</span></div>
+    <div class="row"><span class="dot" style="background:#444"></span><span class="t">Identify the website logo</span><span class="m">2d</span></div>
+    <div class="sec">SETTLED · 12</div>
+    <div class="row"><span class="dot" style="background:#333"></span><span class="t">Enable invocation logs</span><span class="m">17d</span></div>
+    <div class="row"><span class="dot" style="background:#333"></span><span class="t">Fix image proxy</span><span class="m">21d</span></div>
+    <div style="flex:1"></div>
+    <div class="comp"><div class="in">Start a thread in manzil-web...</div><div class="ft"><span>Opus 5.5</span><span>·</span><span>Local</span><span class="sp"></span><span class="send"><svg class="i"><use href="#up"/></svg></span></div></div>
+  </div>
+
+  <div class="mock">
+    <div class="cap">B · A thread</div>
+    <div class="mhead"><span class="ib"><svg class="i"><use href="#back"/></svg></span><b style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Deploy app to Cloudflare</b><span class="ib" title="History"><svg class="i"><use href="#hist"/></svg></span></div>
+    <div class="tl">
+      <div class="ub">Deploy to Cloudflare and fix the build warnings.<div><span class="chip"><svg class="i"><use href="#file"/></svg>wrangler.toml</span><span class="chip"><svg class="i"><use href="#at"/></svg>Fix image proxy</span></div></div>
+      <div class="wl"><svg class="i"><use href="#term"/></svg>Ran 4 commands, edited 2 files<span class="chev"><svg class="i"><use href="#chev"/></svg></span></div>
+      <div class="agent"><span class="av">CL<i style="background:var(--blue)"></i></span><div class="tx"><div>3 subagents</div><div style="color:var(--blue)">2 running · Reading wrangler logs</div></div><svg class="i" style="color:var(--faint)"><use href="#chev"/></svg></div>
+      <div class="as">The build warnings came from two unused imports. Deploying now.</div>
+      <div class="appr"><div class="wl" style="color:var(--amber)"><svg class="i"><use href="#shield"/></svg>Run <span class="mono">wrangler deploy</span>?</div><div class="acts"><span style="color:var(--muted)">Deny</span><span>Allow</span><span style="color:var(--muted)">Always</span></div></div>
+    </div>
+    <div class="comp"><div class="in">Steer, or queue a follow-up...</div><div class="ft"><svg class="i"><use href="#clip"/></svg><span>Opus 5.5 High</span><span class="sp"></span><span class="send" style="background:var(--red)"><svg class="i"><use href="#up"/></svg></span></div></div>
+  </div>
+
+  <div class="mock">
+    <div class="cap">C · Opened a subagent</div>
+    <div class="mhead"><span class="ib"><svg class="i"><use href="#back"/></svg></span><div class="crumb"><span>Deploy app</span><svg class="i"><use href="#chev"/></svg><b style="color:var(--fg)">Read wrangler logs</b></div></div>
+    <div class="tl">
+      <div class="agent" style="border-style:dashed"><span class="av">EX<i style="background:var(--blue)"></i></span><div class="tx"><div>Subagent of Deploy app</div><div>Explore · Claude Code · 1m 12s</div></div></div>
+      <div class="wl"><svg class="i"><use href="#term"/></svg>Ran <span class="mono">wrangler tail --format pretty</span><span class="chev"><svg class="i"><use href="#chev"/></svg></span></div>
+      <pre style="margin:0;padding:6px 8px;font-size:11px">GET /img 200 34ms
+GET /api 500 12ms  TypeError</pre>
+      <div class="as">The 500 comes from the image proxy reading an unset env var.</div>
+    </div>
+    <div class="comp"><div class="in">Message this subagent...</div><div class="ft"><span>Haiku 5.5</span><span class="sp"></span><span class="send"><svg class="i"><use href="#up"/></svg></span></div></div>
+  </div>
+</div>
+
+<h2 id="flows"><span class="n">06</span>Flows</h2>
+
+<h3>6.1 Connect</h3>
+<ol class="flow">
+  <li>The panel opens. With no token it shows <b>Connect</b>; pasting a pairing link from T3 stores a 30-day token in the editor's secret storage (works today).</li>
+  <li>The extension opens one socket and subscribes to the shell (projects and threads). Reconnects back off from 1s up to 30s, each time with a fresh ticket.</li>
+</ol>
+
+<h3>6.2 Add a project</h3>
+<ol class="flow">
+  <li>The extension matches the open folder to a T3 project by path, ignoring case. A subfolder of a project counts; a home-folder project never claims its subfolders.</li>
+  <li>No match: the panel shows "<b>manzil-platform isn't a T3 project yet</b>" with <b>Add to T3</b>. This sends <code>project.create</code> with the folder path and name, so it appears in T3 web and on your phone too.</li>
+  <li>Multi-root workspaces: a project switcher in the panel header, defaulting to the folder of the active editor. The palette has <b>T3: Add Project</b> and <b>T3: Switch Project</b>.</li>
+</ol>
+
+<h3>6.3 Threads for this project</h3>
+<ol class="flow">
+  <li>The list shows threads where <code>projectId</code> is this project, with a status for each: running, approval, question, failed, done-unread, idle. Child threads (subagents, side chats, delegated tasks) are hidden; they show inside their parent, which carries the badge.</li>
+  <li>Live updates come from the shell stream. A new thread started anywhere (T3 web, your phone, an agent delegating) appears at the top. One you started here opens straight away.</li>
+  <li>Sections: Active, then Snoozed and Settled collapsed. Search filters by title. <b>T3: Switch Thread</b> in the palette searches every thread in this project.</li>
+</ol>
+
+<h3>6.4 Start a thread</h3>
+<ol class="flow">
+  <li>Write in the composer on the list screen: model, permission mode, and Local or New worktree (worktrees branch from the repo's default branch).</li>
+  <li>Send: <code>orchestration.launchThread</code> with the project, model, modes, workspace strategy and first message. The panel moves to the thread as soon as the server confirms it.</li>
+</ol>
+
+<h3>6.5 Reference an old thread</h3>
+<div class="grid3">
+  <div class="card"><h4>Mention it</h4><p>Type <code>@</code> and pick a thread, or use the palette. It's attached as a <b>thread context record</b> on the message, so the agent gets that thread as context. It shows as a chip on your message.</p></div>
+  <div class="card"><h4>Continue from it</h4><p><b>Fork</b> a thread at a turn (<code>thread.fork</code>) to try another direction without losing the original. The new thread links back to its source.</p></div>
+  <div class="card"><h4>Side chat</h4><p>Ask a side question about the current thread (<code>thread.fork</code> with <code>sideChat</code>), then <b>merge back</b> what's useful (<code>thread.merge_back</code>).</p></div>
+</div>
+
+<h3>6.6 Context you attach</h3>
+<ul>
+  <li><b>From the editor, natively:</b> the active file, the current selection (with line range), files picked from a file Quick Pick, and terminal output. Each becomes a chip in the composer and on the sent message.</li>
+  <li><b>Images:</b> paste (Cmd+V straight from a screenshot), drag in, or pick with the clip button.
+    <ul>
+      <li>Each shows as a thumbnail with a remove button and upload progress while you type. Uploads use <code>attachments.createUploadUrl</code>.</li>
+      <li>Sent images show on your message; click for a full-size preview with arrows between images.</li>
+      <li>Images the agent opens or produces show inline in the transcript too.</li>
+    </ul>
+  </li>
+  <li><b>What the agent has:</b> a small context meter in the composer footer (tokens used out of the model's window, from T3's usage data), and a compaction divider in the transcript when T3 compacts.</li>
+</ul>
+
+<h3>6.7 Models and modes</h3>
+<ul>
+  <li><b>Model picker:</b> grouped by provider with provider icons, plus effort (low, medium, high) where the model supports it. The list comes from <code>server.getConfig</code>, so new models appear without an extension update.</li>
+  <li><b>Switching mid-thread, any model:</b> pick a model in the composer at any point, for example Opus 5.5 to Fable.
+    <ul>
+      <li>Same provider: the next message carries the new model (and the thread default updates with <code>thread.model-selection.set</code>).</li>
+      <li>Different provider (Claude to Codex, OpenCode and so on): T3's <code>provider.switch</code>, which carries the conversation over with a context handoff.</li>
+      <li>Either way a divider marks the switch in the transcript ("Switched to Fable · context handed off"), and the header shows the current model and provider icon.</li>
+    </ul>
+  </li>
+  <li><b>Permissions:</b> Ask first, Accept edits, Auto, or Full access (<code>thread.runtime-mode.set</code>). <b>Plan mode</b> uses T3's plan interaction mode, and the plan shows as a card you can accept.</li>
+</ul>
+
+<h3>6.8 While a run is going</h3>
+<ul>
+  <li><b>Steer</b> (Enter) redirects the current run. <b>Queue</b> (Cmd+Enter) sends after it ends; queued messages show as dashed bubbles you can edit or cancel. <b>Stop</b> sends <code>thread.stop</code>, which also stops its background work and delegated tasks.</li>
+  <li><b>Approvals and questions</b> show inline at the bottom of the transcript, and as a notification only when the panel isn't showing that thread.</li>
+</ul>
+
+<h3>6.9 When an agent needs a key</h3>
+<ol class="flow">
+  <li>An agent asks for an API key or other secret (T3's secret request). The thread shows a card with the fields it needs; values are masked as you type.</li>
+  <li>Submit sends the values straight to T3 with <code>secrets.answerRequest</code>. The extension never stores them and never logs them.</li>
+  <li>If the panel isn't showing that thread, a notification takes you there. The thread's row shows "needs input" until it's answered.</li>
+</ol>
+
+<h3>6.10 Pull requests</h3>
+<ul>
+  <li><b>On the thread:</b> a PR chip in the thread header and on its row in the list, with the PR's status (open, draft, merged) and its checks (passing, failing, running).</li>
+  <li><b>Watching:</b> link a PR to a thread, and watch or stop watching its checks (<code>thread.pull-request.link</code> / <code>.watch</code> / <code>.sync</code>). When checks finish or fail you get a notification, and the thread's agent can react as it does in T3.</li>
+  <li><b>Open:</b> the PR opens in your browser, and its changed files in the multi-file diff.</li>
+</ul>
+
+<h2 id="render"><span class="n">07</span>Rendering: our transcript model</h2>
+<p class="sub">Our own rules, written for a narrow sidebar. T3 web is the reference for what information matters, not for how it's coded.</p>
+<div class="tablewrap"><table>
+  <thead><tr><th>Row</th><th>From T3 turn items</th><th>How it shows</th></tr></thead>
+  <tbody>
+    <tr><td>User message</td><td>user message + attachments + context records</td><td>Right-aligned bubble, image thumbnails, context chips. Long messages fold.</td></tr>
+    <tr><td>Assistant text</td><td>assistant message (streaming)</td><td>Markdown: code blocks colored by the editor theme with copy and "insert at cursor". File paths are links that open in the editor.</td></tr>
+    <tr><td>Work group</td><td>consecutive commands, reads, searches, edits, tool calls</td><td>One line: "Ran 4 commands, edited 2 files". It stays open while running and folds itself when the turn ends.</td></tr>
+    <tr><td>Command</td><td>command execution (+ live output)</td><td>Command in mono, exit status and duration. Expands to the output tail, with buttons to see the full output or run it in the terminal.</td></tr>
+    <tr><td>File edit</td><td>file change</td><td>Path with +/- counts. Click: native diff with your real file on the right.</td></tr>
+    <tr><td>Reasoning</td><td>reasoning</td><td>"Thought for 12s", collapsed.</td></tr>
+    <tr><td>Agent card</td><td>subagent item, delegated child thread</td><td>Section 8.</td></tr>
+    <tr><td>Approval / question</td><td>runtime request + its turn item</td><td>Inline card with actions; keyboard 1 to 9 for options.</td></tr>
+    <tr><td>Plan</td><td>plan artifact</td><td>Card with steps; Accept starts the run.</td></tr>
+    <tr><td>Turn summary</td><td>run finished</td><td>"Worked for 4m · 3 files changed" with Open diff (whole turn in the multi-file diff).</td></tr>
+    <tr><td>Divider</td><td>compaction, model switch, handoff, fork</td><td>One muted line.</td></tr>
+  </tbody>
+</table></div>
+<div class="callout blue"><h4>Auto-collapse rules (ours)</h4>
+<ul>
+  <li>Live work is expanded; finished work folds into its summary line. A finished turn folds into "Worked for 4m" above the final answer.</li>
+  <li>Failures stay expanded and turn red until you look at them.</li>
+  <li>Anything waiting on you (approval, question) is never folded.</li>
+</ul></div>
+
+<h2 id="agents"><span class="n">08</span>Agents: subagents, delegation, multi-agent</h2>
+<h3>8.1 Showing them</h3>
+<ul>
+  <li><b>Provider subagents</b> (Claude Code and Codex "Task" agents): a card with type, model, live progress line, elapsed time, and the result once done. Several in one turn group into "3 subagents · 2 running", expandable.</li>
+  <li><b>Delegated threads</b> (T3's orchestrator delegating to other models or providers, like your council runs): same card, labeled with the provider (OpenCode, Codex...). They're real threads you can message.</li>
+  <li><b>Opening one</b> drills into it inside the panel with a breadcrumb back to the parent (mockup C). The sidebar is too narrow for a side pane; <b>Open in editor tab</b> is there when you want both side by side.</li>
+  <li><b>The whole tree:</b> an "Agents" button in the thread header lists the full family from <code>getThreadFamily</code>: orchestrator, delegated threads, and their subagents, each with status.</li>
+</ul>
+<h3>8.2 Spawning them</h3>
+<div class="grid3">
+  <div class="card"><h4>Ask the agent <span class="tag keep">works today</span></h4><p>Agents in T3 already spawn subagents and delegate to other models. The panel shows whatever they start.</p></div>
+  <div class="card"><h4>Several models at once <span class="tag new">new</span></h4><p>A "send to several models" toggle: one prompt launches a thread per selected model, grouped as siblings, to compare answers side by side. Each sibling is a regular <code>launchThread</code>.</p></div>
+  <div class="card"><h4>Delegate from the UI <span class="tag verify">needs check</span></h4><p>"Hand this to another model" during a run, via <code>delegated_task.request</code>. It needs the active run and node ids; I'll confirm the server accepts it from a client before promising it.</p></div>
+</div>
+
+<h3>8.3 Skills and the council</h3>
+<ul>
+  <li><b>Skills from the composer:</b> type <code>$</code> to pick a skill (council, code review and the rest your server offers). It's attached as a skill record on the message, exactly as T3 web does.</li>
+  <li><b>The council run</b> then shows as a group of delegated-thread cards: one per reviewer model, each with live status, elapsed time and its finding count when done. Open any one to read its review, or message it.</li>
+  <li><b>Stop</b> on the parent stops every reviewer with it (<code>thread.stop</code> stops delegated tasks too).</li>
+</ul>
+
+<h2 id="borrow"><span class="n">09</span>Borrowed from T3 web and the desktop app, made better for the editor</h2>
+<div class="tablewrap"><table>
+  <thead><tr><th>In T3</th><th>In T3 Dock</th><th>Why it's better here</th></tr></thead>
+  <tbody>
+    <tr><td>Sidebar with every project</td><td>Panel scoped to the open project, plus a switcher</td><td>Matches how you work in an editor: one project per window.</td></tr>
+    <tr><td>Diff panel</td><td>Native diff and multi-file diff, real file on the right</td><td>Edit while reviewing, with your keybindings and extensions.</td></tr>
+    <tr><td>Terminal drawer</td><td>Integrated terminal: "run in terminal", "see full output"</td><td>One terminal you already use.</td></tr>
+    <tr><td>Command palette (desktop)</td><td>VS Code palette commands and Quick Picks</td><td>Same muscle memory as the rest of the editor.</td></tr>
+    <tr><td>Preview browser</td><td>Simple Browser for URLs the agent opens</td><td>No second browser engine.</td></tr>
+    <tr><td>@ file mentions</td><td>Active file, selection with line range, file Quick Pick</td><td>The editor knows what you're looking at; one keystroke attaches it.</td></tr>
+    <tr><td>Side pane for child threads</td><td>Drill-down with breadcrumb, or open in an editor tab</td><td>Fits a narrow sidebar; full width when you want it.</td></tr>
+    <tr><td>Notifications and sounds</td><td>Native notifications, status bar timer, activity badge</td><td>Visible even when the panel is closed.</td></tr>
+    <tr><td>Agent edits shown after the fact</td><td>Follow mode highlights changed lines as they land, with Keep / Undo on each block</td><td>You review edits in your code, not just in the chat.</td></tr>
+  </tbody>
+</table></div>
+
+<h2 id="longthreads"><span class="n">10</span>Long threads</h2>
+<p class="sub">The same approach T3 web uses for speed, built our own way.</p>
+<ol class="flow">
+  <li><b>A window, not the whole thread.</b> Opening a thread subscribes with a bounded snapshot: T3 sends the latest turns only. The panel never holds the full history unless you ask for it.</li>
+  <li><b>"Load earlier turns".</b> Scrolling to the top shows the button, like T3. It fetches the next page from T3's history route with its cursor, and keeps your scroll position while older turns land above.</li>
+  <li><b>Render what's on screen.</b> The transcript list is virtualized: only visible rows (plus a small buffer) are mounted, however long the thread gets.</li>
+  <li><b>Patches only.</b> The host diffs our view model and posts just the changed rows. A streamed token updates one row, not the transcript. Updates are batched to one per animation frame.</li>
+  <li><b>Folded work is cheap.</b> A folded work group is one row; its entries and command output load when you expand it. Full command output is fetched on demand (<code>getTurnItem</code>), live output streams only while visible (<code>subscribeCommandOutput</code>).</li>
+  <li><b>Budgets, checked in tests:</b> a thread switch renders in under 100 ms, a streamed token in under 16 ms, and the panel stays near 100 MB on your longest thread.</li>
+</ol>
+
+<h2 id="eng"><span class="n">11</span>Engineering: types, errors, logs, lint, dev tools</h2>
+<p class="sub">You'll read and debug this code, so it's set up for that from day one.</p>
+<div class="grid2">
+  <div class="card"><h4>Effect for the extension's logic</h4><p>Connection, shell, thread streams, projects and commands are Effect services wired as layers. Subscriptions are Effect <code>Stream</code>s, reconnects use <code>Schedule</code>, and failures are typed (<code>Data.TaggedError</code>: <code>AuthRejected</code>, <code>ServerUnreachable</code>, <code>ProtocolMismatch</code>, <code>CommandRejected</code>...). Messages between the extension and the panel are Effect Schemas, decoded on both sides. Effect stays pinned to the server's version (4.1.5 today). The panel's React code stays plain React; Effect where it helps (decoding, small streams), not everywhere.</p></div>
+  <div class="card"><h4>Dedicated type checking</h4><p>Strict TypeScript checked with tsgo, the compiler T3 uses: <code>strict</code>, <code>noUncheckedIndexedAccess</code>, <code>exactOptionalPropertyTypes</code>, no <code>any</code>, no silencing casts. Separate projects for the extension, the panel and tests, so DOM types never leak into the host or Node types into the panel. One command checks everything: <code>pnpm check</code> runs types, lint, tests and React Doctor.</p></div>
+  <div class="card"><h4>Error handling and detection</h4><p>No silent failures. Every error is handled where it happens and surfaced where it matters:</p><ul style="margin:6px 0 0;font-size:14px;color:var(--muted)"><li>Connection problems show in the panel header and status bar, with a retry countdown.</li><li>A command the server rejects shows inline, next to what you did.</li><li>Each transcript row renders inside an error boundary: one bad row shows "couldn't render this item", not a blank panel.</li><li>Unknown turn items from a newer server render as a neutral row and get logged.</li><li>Uncaught panel errors are forwarded to the extension's log.</li></ul></div>
+  <div class="card"><h4>Logs you can read later</h4><p>Everything goes to the <b>T3 Dock</b> output channel with levels, plus a rotating JSON-lines log file in the extension's storage, so you can read what happened after the fact.</p><ul style="margin:6px 0 0;font-size:14px;color:var(--muted)"><li><code>t3Dock.logLevel</code> (info by default; debug or trace logs every RPC with method, duration and outcome, and every stream event).</li><li>The token and message bodies are never logged.</li><li><b>T3: Show Logs</b> opens it. <b>T3: Copy Diagnostics</b> copies versions, connection state and the last errors for a bug report.</li></ul></div>
+  <div class="card"><h4>Custom lint rules for performance</h4><p>ESLint flat config with typescript-eslint and the React hooks rules, plus a local plugin of our own rules:</p><ul style="margin:6px 0 0;font-size:14px;color:var(--muted)"><li>No posting the whole transcript to the panel (patches only).</li><li>No array lookups inside loops over turn items; use a Map.</li><li>No continuously repainting animations (shimmer, pulse, spin).</li><li>No <code>innerHTML</code>, no inline functions passed to memoized rows, no work in render without <code>useMemo</code>.</li><li>No floating promises in the host; every Effect is run or handled.</li><li>No <code>console.*</code>: use the logger.</li></ul><p>React Doctor runs before commits, as your rules require.</p></div>
+  <div class="card"><h4>Dev tools</h4><p>Built for debugging:</p><ul style="margin:6px 0 0;font-size:14px;color:var(--muted)"><li>F5 launches an Extension Development Host with watch builds and source maps.</li><li><b>Developer: Open Webview Developer Tools</b> works on the panel, with readable bundle names in dev builds.</li><li>A <code>t3Dock.devtools</code> setting turns on an inspector row in the panel: the raw turn item behind any row, the patch log, the connection state.</li><li>A replay harness renders a saved thread snapshot without a server, for testing the transcript offline.</li></ul></div>
+</div>
+
+<h2 id="maint"><span class="n">12</span>Keeping up with T3</h2>
+<p class="sub">T3 changes almost daily. The extension is built to notice breakage early and make updating routine.</p>
+<ol class="flow">
+  <li><b>Version check on connect.</b> If the server's version differs from the one the extension was synced against, the panel says so (as today) and the log records both.</li>
+  <li><b>Unknown data degrades, never crashes.</b> New turn item kinds or fields render as neutral rows and are logged with their type, so a server update shows what changed.</li>
+  <li><b>Update routine:</b> update T3, run <code>node scripts/sync-t3.mjs &lt;new tag&gt;</code> (contracts and reducer only now), then <code>pnpm check</code>. Type errors point to exactly what changed. A live smoke script opens your busiest thread and reports render errors.</li>
+  <li><b>Publish-ready, later.</b> The extension keeps a clean manifest, icon and README so it can go to the Marketplace when you want; publishing itself is out of scope for now.</li>
+</ol>
+
+<h2 id="phases"><span class="n">13</span>Phases</h2>
+<p class="sub">Six phases, all of them built: reading (phase 2) and writing (phase 3) both ship. Each phase ends usable, committed, and checked against your live server.</p>
+<div class="tablewrap"><table>
+  <thead><tr><th>Phase</th><th>Scope</th><th>Done when</th></tr></thead>
+  <tbody>
+    <tr><td>0 · Reset and foundations</td><td>Remove the T3 web port and Tailwind; keep contracts + reducer only. Set up Effect services, tsgo projects, ESLint with our custom rules, the logger (output channel + rotating file), <code>pnpm check</code>, F5 debug config. Visual mocks of the panel for your pick (HTML grid, per your rule).</td><td>Branch builds and checks clean with no T3 UI code. Logs and dev tools work. You've picked a visual direction.</td></tr>
+    <tr><td>1 · Panel and threads</td><td>Panel in both editors, project match + Add project, thread list with statuses and live updates, open a thread, basic transcript (messages + streaming markdown), bounded window + Load earlier turns.</td><td>Open manzil-web, see its threads, read one as it streams.</td></tr>
+    <tr><td>2 · Transcript</td><td>Transcript builder: work groups with auto-collapse, commands with output, edits to native diff, reasoning, approvals, questions, plans, dividers, turn summary.</td><td>Your busiest thread reads cleanly; unit tests over real snapshots.</td></tr>
+    <tr><td>3 · Composer</td><td>Send, steer, queue, stop; model and effort picker with mid-thread switching across providers; permissions and plan mode; image paste, drop and preview; editor context chips; @thread; $skills; answering secret requests.</td><td>Full loop without leaving the editor, including Opus to Fable mid-thread, tested with you on a scratch thread.</td></tr>
+    <tr><td>4 · Agents</td><td>Agent cards and groups, drill-down, family tree, council runs, several-models send, fork and side chat with merge back.</td><td>Run your council from the panel and watch every reviewer to the end.</td></tr>
+    <tr><td>5 · Editor glue</td><td>PR chips, watching and check notifications; inline keep/undo of agent edits in the editor; follow mode refresh; run in terminal; Simple Browser previews; keybindings; palette commands.</td><td>You can drop the Claude Code extension.</td></tr>
+  </tbody>
+</table></div>
+
+<h2 id="decide"><span class="n">14</span>Decisions</h2>
+<p class="sub">Settled with you on 2026-11-29.</p>
+<div class="tablewrap"><table>
+  <thead><tr><th>Decision</th><th>Choice</th></tr></thead>
+  <tbody>
+    <tr><td>D1 · Placement</td><td><b>Sidebar.</b> VS Code: right sidebar. Cursor: left sidebar via the T3 icon (Cursor keeps the right side for its agent). Either can be dragged to the bottom panel. Cursor's agent and other extensions stay as they are; T3 Dock just adds itself.</td></tr>
+    <tr><td>D2 · Protocol layer</td><td><b>Keep only T3's contracts and stream reducer</b>, synced at your server's version. Everything else is ours.</td></tr>
+    <tr><td>D3 · Look</td><td><b>Native first:</b> every color and font follows the editor theme, with codicons. T3's best ideas carry over as behavior and layout (status colors, agent avatars, provider icons), not as T3's styling.</td></tr>
+    <tr><td>D4 · Order</td><td><b>Both reading and writing.</b> Phase 2 (reading) then phase 3 (writing), both completed, then agents and editor glue.</td></tr>
+  </tbody>
+</table></div>
+<div class="callout"><h4>Still to confirm while building</h4>
+<ul>
+  <li>Whether <code>delegated_task.request</code> is accepted from a client (section 8.2). If not, "hand this to another model" becomes "send to several models" plus asking the agent.</li>
+  <li>The exact visual design: phase 0 starts with an HTML mock grid for you to pick from, per your rule for UI work.</li>
+</ul></div>
+
+<h2 id="risks"><span class="n">15</span>Risks</h2>
+<ul>
+  <li><b>Server updates change turn items.</b> Contracts are synced per server version; the transcript builder ignores unknown items and logs them. A version mismatch shows a notice, as today.</li>
+  <li><b>Very long threads.</b> Load turns in pages through T3's history route, render only what's on screen, and send patches instead of whole transcripts.</li>
+  <li><b>Cursor's own agent UI</b> owns the right sidebar; D1 covers placement. Cursor may change what extensions can use there.</li>
+  <li><b>Acting on your real T3 during development.</b> We develop against your live server, as you want. Anything that sends, approves or stops is tried on a scratch thread first.</li>
+  <li><b>Effect learning curve in the panel.</b> Effect is used where it clarifies (host services, decoding, errors); the panel stays plain React so components stay easy to read.</li>
+</ul>
+
+<div class="callout"><h4>Out of scope</h4>
+<ul>
+  <li>Changing anything in T3 itself. Server setup (providers, models, your CLI proxy) stays in T3; the extension uses whatever the server offers.</li>
+  <li>Guest sharing, scheduled tasks and voice input.</li>
+  <li>Linked environments (connecting other machines). Not to be confused with secret requests (section 6.9), which are in.</li>
+  <li>Publishing to the Marketplace: kept publish-ready, and you'll do it yourself later.</li>
+</ul></div>
+
+<footer>
+  <span>Final for approval · Last updated 2026-11-29 · Plan for <code>~/code/t3-dock</code>, branch feat/native-client · Server T3 0.1.12-nightly.20261122.5085</span>
+  <button id="publish" type="button">Publish to Claude.ai</button>
+</footer>
+</main>
+</div>
+<script>
+// Universal submit + clipboard handler for HTML skills in this plugin.
+//
+// Two functions exposed on window:
+//
+//   submitToClaude(payload, opts) — primary export. Posts the standard
+//     payload envelope to the agent. Two delivery modes:
+//       1. Server mode    — agent injected window.__CLAUDE_SUBMIT_URL__
+//                           before handing the artifact off; submit POSTs
+//                           JSON there. Used only when the agent is certain
+//                           its localhost is reachable from the user's
+//                           browser (local Claude Code).
+//       2. Clipboard mode — default. submit copies JSON; user pastes back.
+//
+//   copyToClipboard(text, opts) — generic clipboard helper. Use this for
+//     ANY clipboard write in an artifact (e.g. a "copy CSS" or "copy URL"
+//     button). Never call navigator.clipboard.writeText directly — that
+//     skips the fallbacks and leaves the user with "can't copy" UX in
+//     contexts where the modern API rejects.
+//
+//   submitToClaude(payload, { redactSecrets: true }) — opt-in, off by
+//     default. Strips high-confidence credential patterns (PEM private
+//     keys, AKIA…, ghp_/gho_…, xox…-, sk-…, AIza…, eyJ… JWTs,
+//     scheme://user:pass@ URLs) from the serialized payload before
+//     sending/copying, replacing each with a re-joinable
+//     '{{REDACTED:<type>:…<last4>}}' marker and showing a visible notice.
+//     Secrets should never be embedded in the first place; this is a
+//     last net, not the masking step.
+//
+// Clipboard mode tries the modern Promise API first; if that rejects (file://
+// restrictions in Safari, iframe Permissions-Policy, etc.) it falls back to
+// the legacy document.execCommand('copy') path which works in many of those
+// contexts. Both paths normally hit the clipboard silently. As an absolute
+// last resort — both methods failed — a small non-blocking banner pinned to
+// the bottom shows the JSON in a pre-selected textarea with a one-line
+// "Cmd+A, Cmd+C, paste back into Claude" instruction. No modal, ever.
+//
+// Payload envelope (both modes carry the same JSON):
+//   { skill: "html-<name>", kind: "<artifact-kind>", data: <...>, version: 1 }
+
+(function () {
+  // Opt-in payload redaction (opts.redactSecrets) — deliberately narrow.
+  // This handler is shared by every html-skills artifact, so only
+  // high-confidence credential patterns are stripped; fuzzy heuristics
+  // (entropy guesses, "token"-ish key names) would corrupt legitimate
+  // payloads from other skills (design tokens, hashes, dataset rows).
+  // Each match becomes a re-joinable '{{REDACTED:<type>:…<last4>}}' marker
+  // the agent can restore from the original source, and a visible notice
+  // reports the count — never silent mutation.
+  const SECRET_PATTERNS = [
+    ['private-key', /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]+?-----END [A-Z ]*PRIVATE KEY-----/g],
+    ['aws-key-id', /\bAKIA[0-9A-Z]{16}\b/g],
+    ['github-token', /\bgh[opsur]_[A-Za-z0-9]{20,}\b/g],
+    ['slack-token', /\bxox[abprse]-[A-Za-z0-9-]{10,}\b/g],
+    ['openai-key', /\bsk-[A-Za-z0-9_-]{20,}\b/g],
+    ['google-key', /\bAIza[0-9A-Za-z_-]{30,}\b/g],
+    ['jwt', /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g],
+    ['url-userinfo', /\b[a-z][a-z0-9+.-]*:\/\/[^\s/:@"']+:[^\s/@"']+@/gi],
+  ];
+
+  function redactKnownSecrets(json) {
+    let count = 0;
+    for (const pair of SECRET_PATTERNS) {
+      json = json.replace(pair[1], function (m) {
+        count++;
+        // url-userinfo matches end inside the password — there is no safe
+        // last-4 preview for passwords, so emit a fixed marker instead.
+        if (pair[0] === 'url-userinfo') return '{{REDACTED:url-userinfo}}';
+        return '{{REDACTED:' + pair[0] + ':…' + m.slice(-4) + '}}';
+      });
+    }
+    return { json: json, count: count };
+  }
+
+  async function submitToClaude(payload, opts) {
+    opts = opts || {};
+    let json = JSON.stringify(payload, null, 2);
+    let note = '';
+
+    if (opts.redactSecrets) {
+      const red = redactKnownSecrets(json);
+      if (red.count > 0) {
+        json = red.json;
+        note = ' (' + red.count + ' secret-looking value'
+          + (red.count === 1 ? '' : 's') + ' redacted)';
+      }
+    }
+
+    const url = opts.url || window.__CLAUDE_SUBMIT_URL__;
+
+    if (url) {
+      try {
+        const r = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: json,
+        });
+        if (r.ok) {
+          notify(opts, (opts.serverMessage
+            || window.__CLAUDE_SERVER_MESSAGE__
+            || 'Submitted to Claude.') + note);
+          return 'server';
+        }
+      } catch (e) {
+        // Fall through to clipboard.
+      }
+    }
+    return clipboardSubmit(json, opts, note);
+  }
+
+  async function clipboardSubmit(json, opts, note) {
+    const msg = (opts.clipboardMessage
+      || window.__CLAUDE_CLIPBOARD_MESSAGE__
+      || 'Copied to clipboard — paste back into Claude.') + (note || '');
+    return copyToClipboard(json, { ...opts, message: msg, returnTag: 'clipboard' });
+  }
+
+  // Standalone clipboard helper, exposed on window. Use this for ANY
+  // clipboard write in an artifact — never call navigator.clipboard.writeText
+  // directly, since that skips the execCommand fallback and the inline
+  // banner, leaving the user stuck with a "can't copy" message in the
+  // contexts where the modern API rejects.
+  async function copyToClipboard(text, opts) {
+    opts = opts || {};
+    const msg = opts.message || 'Copied to clipboard.';
+    if (await tryAsyncClipboard(text)) {
+      notify(opts, msg);
+      return opts.returnTag || 'copied';
+    }
+    if (copyViaExecCommand(text)) {
+      notify(opts, msg);
+      return opts.returnTag || 'copied';
+    }
+    showInlineFallback(text);
+    return 'manual';
+  }
+
+  async function tryAsyncClipboard(text) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function copyViaExecCommand(text) {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    Object.assign(ta.style, {
+      position: 'fixed', top: '0', left: '0',
+      width: '1px', height: '1px', opacity: '0',
+    });
+    document.body.appendChild(ta);
+    ta.focus(); ta.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) {}
+    ta.remove();
+    return ok;
+  }
+
+  function notify(opts, msg) {
+    if (typeof opts.onResult === 'function') { opts.onResult(msg); return; }
+    const el = document.createElement('div');
+    el.textContent = msg;
+    el.setAttribute('role', 'status');
+    Object.assign(el.style, {
+      position: 'fixed', bottom: '16px', left: '50%',
+      transform: 'translateX(-50%)', background: '#111', color: '#fff',
+      padding: '10px 14px', borderRadius: '8px', font: '14px system-ui',
+      zIndex: 99999, boxShadow: '0 4px 12px rgba(0,0,0,0.2)',
+    });
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 3500);
+  }
+
+  // Absolute last resort: both clipboard paths failed. Drop a small
+  // non-blocking banner pinned to the bottom of the page with the JSON
+  // pre-selected and a one-line instruction. NEVER a modal — the rest of
+  // the page stays interactive.
+  function showInlineFallback(json) {
+    const wrap = document.createElement('div');
+    wrap.setAttribute('role', 'region');
+    wrap.setAttribute('aria-label', 'Manual copy required');
+    Object.assign(wrap.style, {
+      position: 'fixed', left: '50%', bottom: '12px',
+      transform: 'translateX(-50%)',
+      width: 'min(720px, calc(100% - 24px))',
+      background: '#111', color: '#fff',
+      borderRadius: '10px', padding: '10px 12px',
+      boxShadow: '0 6px 24px rgba(0,0,0,0.3)',
+      zIndex: 99999,
+      font: '13px system-ui, -apple-system, sans-serif',
+      display: 'grid', gridTemplateColumns: '1fr auto',
+      columnGap: '8px', alignItems: 'start',
+    });
+
+    const main = document.createElement('div');
+    const msg = document.createElement('div');
+    msg.textContent = 'Auto-copy unavailable here. Press ⌘A then ⌘C in the box, then paste into Claude.';
+    msg.style.marginBottom = '6px';
+    main.appendChild(msg);
+
+    const ta = document.createElement('textarea');
+    ta.value = json;
+    ta.readOnly = true;
+    ta.spellcheck = false;
+    Object.assign(ta.style, {
+      width: '100%', minHeight: '60px', maxHeight: '160px',
+      resize: 'vertical', padding: '6px 8px',
+      font: '12px ui-monospace, monospace',
+      background: '#fff', color: '#111',
+      border: 'none', borderRadius: '6px', outline: 'none',
+      boxSizing: 'border-box',
+    });
+    main.appendChild(ta);
+
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.textContent = '×';
+    close.setAttribute('aria-label', 'Dismiss');
+    Object.assign(close.style, {
+      background: 'transparent', border: 'none', color: '#fff',
+      fontSize: '18px', cursor: 'pointer', lineHeight: '1',
+      padding: '2px 4px', alignSelf: 'start',
+    });
+    close.addEventListener('click', () => wrap.remove());
+
+    wrap.append(main, close);
+    document.body.appendChild(wrap);
+
+    setTimeout(() => { ta.focus(); ta.select(); }, 0);
+  }
+
+  window.submitToClaude = submitToClaude;
+  window.copyToClipboard = copyToClipboard;
+})();
+
+</script>
+<script>
+document.getElementById('publish').addEventListener('click', async () => {
+  await submitToClaude({ skill: 'html-spec-planning', kind: 'publish-request', data: { file: '/Users/prometheus/.t3/scratch/2026-11-29-i-live-t3-code-but-90b927c7/t3-dock-plan.html', title: 'T3 Dock Plan' }, version: 1 });
+});
+</script>
+</body>
+</html>

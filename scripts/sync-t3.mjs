@@ -1,31 +1,24 @@
 #!/usr/bin/env node
-// Copies T3's client code from a local t3code checkout at a tag into vendor/t3, unchanged.
+// Copies T3's protocol layer from a local t3code checkout at a tag into vendor/t3, unchanged:
+// all of packages/contracts (message schemas) plus the thread stream reducer and what it imports.
 //   node scripts/sync-t3.mjs v0.1.12-nightly.20261122.5085 [path-to-t3code]
 // Match the tag to the server (GET /.well-known/t3/environment -> serverVersion).
 //
-// What gets copied: all of packages/contracts/src, plus the import closure of ENTRIES across
-// apps/web/src and packages/*. Paths stay as in T3, so imports resolve without rewriting:
-// vendor/t3/packages/<pkg> are linked as @t3tools/<pkg> (package.json "link:" deps) and `~/`
-// maps to vendor/t3/apps/web/src. Never hand-edit vendor/t3; it is replaced on every sync.
+// Paths stay as in T3, so imports resolve without rewriting: vendor/t3/packages/<pkg> are linked as
+// @t3tools/<pkg> (package.json "link:" deps). Never hand-edit vendor/t3; it is replaced on every sync.
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync, copyFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
 const ENTRIES = [
+  // The protocol layer only: T3's thread stream reducer (how snapshots and events apply). No UI.
   "packages/client-runtime/src/state/threadStream.ts",
-  "packages/client-runtime/src/state/threadExecution.ts",
-  "packages/client-runtime/src/state/threadCheckpoints.ts",
-  "packages/client-runtime/src/state/threadRequests.ts",
-  "packages/shared/src/orchestrationV2ThreadError.ts",
-  "packages/shared/src/orchestrationV2PendingBackgroundWork.ts",
-  "apps/web/src/session-logic.ts",
-  "apps/web/src/components/chat/MessagesTimeline.logic.ts",
 ];
 /** Workspace packages whose whole src is copied (the host and webview import widely from them). */
 const WHOLE = ["packages/contracts/src"];
-/** Non-code files copied as is: T3 web's theme and Tailwind setup. */
-const ASSETS = ["apps/web/src/index.css"];
+/** Non-code files copied as is. */
+const ASSETS = [];
 
 const [tag, repo = path.join(process.env.HOME, "code/t3code")] = process.argv.slice(2);
 if (!tag) throw new Error("usage: node scripts/sync-t3.mjs <tag> [path-to-t3code]");
@@ -116,8 +109,6 @@ const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
 const deps = Object.fromEntries(Object.entries(manifest.dependencies ?? {}).filter(([name]) => !name.startsWith("@t3tools/")));
 manifest.dependencies = Object.fromEntries(Object.entries({ ...deps, ...linked }).sort(([a], [b]) => a.localeCompare(b)));
 writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + "\n");
-mkdirSync(path.join(out, "apps/web/deps"), { recursive: true });
-for (const f of readdirSync(path.join(src, "apps/web/deps"))) if (f.endsWith(".tgz")) copyFileSync(path.join(src, "apps/web/deps", f), path.join(out, "apps/web/deps", f));
 writeFileSync(path.join(out, "VERSION"), tag + "\n");
 
 // Report what the copied code needs from npm, with T3's pinned versions where it pins them.
@@ -125,8 +116,8 @@ const workspace = readFileSync(path.join(src, "pnpm-workspace.yaml"), "utf8");
 const pinned = (name) => workspace.match(new RegExp(`^\\s+"?${name.replace("/", "\\/")}"?: (\\S+)$`, "m"))?.[1];
 const ours = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8"));
 const have = { ...ours.dependencies, ...ours.devDependencies };
-/** Packages replaced by a local stand-in (see scripts/build.mjs alias), so not installed. */
-const SHIMMED = new Set(["@pierre/words"]);
+/** Packages replaced by a local stand-in, so not installed. */
+const SHIMMED = new Set([]);
 let missing = 0;
 for (const [name, from] of [...npm].sort()) {
   if (SHIMMED.has(name)) continue;
