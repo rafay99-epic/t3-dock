@@ -1,0 +1,10 @@
+{
+  // The chat UI runs in a browser webview: DOM types, JSX, no Node or vscode types.
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx",
+    "types": []
+  },
+  "include": ["../webview", "../src/protocol.ts"]
+}

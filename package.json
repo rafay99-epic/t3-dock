@@ -1,77 +1,204 @@
 {
   "name": "t3-dock",
   "displayName": "T3 Dock",
-  "description": "T3 Code docked next to your editor, with the editor following the agent's edits.",
-  "version": "0.1.0",
+  "description": "A native editor client for your T3 Code server: threads, chat, approvals and diffs inside VS Code and Cursor.",
+  "version": "0.2.0",
   "publisher": "rafay99",
   "license": "UNLICENSED",
   "private": true,
+  "type": "module",
   "engines": {
     "vscode": "^1.90.0"
   },
   "categories": [
     "Other"
   ],
-  "main": "./out/extension.js",
+  "main": "./out/extension.cjs",
   "activationEvents": [
-    "onStartupFinished",
-    "onWebviewPanel:t3Dock"
+    "onStartupFinished"
   ],
   "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "t3dock",
+          "title": "T3",
+          "icon": "media/t3.svg"
+        }
+      ],
+      "secondarySidebar": [
+        {
+          "id": "t3dock-chat",
+          "title": "T3 Chat",
+          "icon": "media/t3.svg"
+        }
+      ]
+    },
+    "views": {
+      "t3dock": [
+        {
+          "id": "t3dock.threads",
+          "name": "Threads",
+          "icon": "media/t3.svg"
+        }
+      ],
+      "t3dock-chat": [
+        {
+          "type": "webview",
+          "id": "t3dock.chat",
+          "name": "Chat",
+          "icon": "media/t3.svg",
+          "contextualTitle": "T3"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "t3dock.threads",
+        "contents": "Connect to your T3 server.\nIn T3, open Settings, Authorized clients, Create link, then paste the link or code.\n[Connect](command:t3Dock.connect)",
+        "when": "t3dock.connection == unpaired"
+      },
+      {
+        "view": "t3dock.threads",
+        "contents": "Connecting to T3...",
+        "when": "t3dock.connection == connecting"
+      }
+    ],
     "commands": [
       {
-        "command": "t3Dock.open",
-        "title": "Open",
+        "command": "t3Dock.connect",
+        "title": "Connect",
         "category": "T3"
       },
       {
-        "command": "t3Dock.reload",
-        "title": "Reload Panel",
+        "command": "t3Dock.disconnect",
+        "title": "Disconnect and Forget Token",
+        "category": "T3"
+      },
+      {
+        "command": "t3Dock.newThread",
+        "title": "New Thread",
+        "category": "T3",
+        "icon": "$(add)"
+      },
+      {
+        "command": "t3Dock.refresh",
+        "title": "Reconnect",
+        "category": "T3",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "t3Dock.openThread",
+        "title": "Open Thread",
+        "category": "T3"
+      },
+      {
+        "command": "t3Dock.openChatInEditor",
+        "title": "Open Chat in Editor",
+        "category": "T3",
+        "icon": "$(link-external)"
+      },
+      {
+        "command": "t3Dock.openThreadDiff",
+        "title": "Show Thread Changes",
+        "category": "T3",
+        "icon": "$(git-compare)"
+      },
+      {
+        "command": "t3Dock.focusAttention",
+        "title": "Go to Thread Needing Attention",
         "category": "T3"
       },
       {
         "command": "t3Dock.toggleFollow",
         "title": "Toggle Follow Agent Edits",
-        "category": "T3"
+        "category": "T3",
+        "icon": "$(eye)"
       }
     ],
-    "keybindings": [
-      {
-        "command": "t3Dock.open",
-        "key": "ctrl+alt+cmd+t",
-        "mac": "ctrl+alt+cmd+t",
-        "win": "ctrl+alt+shift+t",
-        "linux": "ctrl+alt+shift+t"
-      }
-    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "t3Dock.newThread",
+          "when": "view == t3dock.threads && t3dock.connection == online",
+          "group": "navigation@1"
+        },
+        {
+          "command": "t3Dock.refresh",
+          "when": "view == t3dock.threads",
+          "group": "navigation@2"
+        },
+        {
+          "command": "t3Dock.disconnect",
+          "when": "view == t3dock.threads && t3dock.connection != unpaired"
+        },
+        {
+          "command": "t3Dock.openThreadDiff",
+          "when": "view == t3dock.chat && t3dock.threadOpen",
+          "group": "navigation@1"
+        },
+        {
+          "command": "t3Dock.toggleFollow",
+          "when": "view == t3dock.chat",
+          "group": "navigation@2"
+        },
+        {
+          "command": "t3Dock.openChatInEditor",
+          "when": "view == t3dock.chat",
+          "group": "navigation@3"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "t3Dock.openChatInEditor",
+          "when": "view == t3dock.threads && viewItem =~ /^thread/",
+          "group": "navigation"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "t3Dock.openThread",
+          "when": "false"
+        }
+      ]
+    },
     "configuration": {
       "title": "T3 Dock",
       "properties": {
         "t3Dock.url": {
           "type": "string",
           "default": "http://localhost:3773",
-          "description": "URL of the running T3 Code server."
+          "description": "URL of the T3 server."
         },
         "t3Dock.follow": {
           "type": "boolean",
           "default": true,
-          "description": "Open files as they change on disk and highlight the changed lines."
+          "description": "Open files the agent writes and mark the changed lines."
         }
       }
     }
   },
   "scripts": {
-    "build": "tsc -p .",
-    "watch": "tsc -p . --watch",
+    "build": "node scripts/build.mjs",
+    "watch": "node scripts/build.mjs --watch",
+    "typecheck": "tsc -p . && tsc -p webview",
+    "test": "node --test test/*.test.ts",
     "package": "pnpm build && vsce package --no-dependencies --skip-license --allow-missing-repository -o t3-dock.vsix"
+  },
+  "dependencies": {
+    "effect": "4.1.5",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "react-markdown": "9.0.1",
+    "remark-gfm": "4.0.0"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
+    "@types/react": "18.3.12",
+    "@types/react-dom": "18.3.1",
     "@types/vscode": "~1.90.0",
     "@vscode/vsce": "^3.2.0",
+    "esbuild": "0.24.2",
     "typescript": "^5.7.0"
-  },
-  "dependencies": {
-    "effect": "4.0.5"
   }
 }

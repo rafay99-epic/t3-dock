@@ -9,9 +9,10 @@ const USER_IDLE_MS = 4000;
 /**
  * Follow mode: when a workspace file changes on disk (the agent wrote it), open it
  * without stealing focus, scroll to the changed lines and flash them. Edits saved
- * from the editor itself, and changes while the user is actively in an editor, are skipped.
+ * from the editor itself, changes while the user is actively in an editor, and changes while no
+ * T3 turn is running (formatters, git, builds) are skipped.
  */
-export function startFollow(targetColumn: () => vscode.ViewColumn): vscode.Disposable {
+export function startFollow(targetColumn: () => vscode.ViewColumn, agentActive: () => boolean): vscode.Disposable {
   const snapshots = new Map<string, string>();
   const savedByEditor = new Map<string, number>();
   let lastUserActivity = 0;
@@ -57,7 +58,7 @@ export function startFollow(targetColumn: () => vscode.ViewColumn): vscode.Dispo
 
   // Agents write many files in a burst; only follow the last one.
   const onDiskChange = (uri: vscode.Uri) => {
-    if (IGNORED.test(uri.fsPath)) return;
+    if (IGNORED.test(uri.fsPath) || !agentActive()) return;
     const saved = savedByEditor.get(uri.fsPath);
     if (saved && Date.now() - saved < 1500) return;
     pending = uri;

@@ -1,7 +1,14 @@
 src/**
-tsconfig.json
+webview/**
+vendor/**
+test/**
+docs/**
+scripts/**
+spike/**
 node_modules/**
-*.vsix
 **/*.map
+*.vsix
+tsconfig.json
 pnpm-lock.yaml
+pnpm-workspace.yaml
 .gitignore
