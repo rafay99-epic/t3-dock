@@ -11,7 +11,7 @@ using the same pairing and the same typed RPC.
 - **Status bar**: idle, running with elapsed time, approval needed, offline.
 - **Follow mode** (eye toggle): while a T3 turn runs, files the agent writes open in a preview tab with the changed lines marked. It waits while you type.
 
-Design: [Figma](https://www.figma.com/design/Eoeu7255swHbMEW3xGEePl). Plan and protocol notes: [docs/plan.md](docs/plan.md).
+Design: [Figma](https://www.figma.com/design/Eoeu7255swHbMEW3xGEePl). Plan and protocol notes: `docs/plan.md` in the repo.
 
 ## Connect
 
