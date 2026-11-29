@@ -29,7 +29,12 @@ function RowContent({ row }: { row: TranscriptRow }) {
       return (
         <>
           <Markdown text={row.markdown} className="msg assistant" />
-          {row.streaming ? <i className="codicon codicon-loading codicon-modifier-spin streaming-cue" role="img" aria-label="Still writing" /> : null}
+          {row.streaming ? (
+            <span className="streaming-cue">
+              <i className="codicon codicon-loading codicon-modifier-spin status-running" aria-hidden />
+              Writing
+            </span>
+          ) : null}
         </>
       );
     case "reasoning":

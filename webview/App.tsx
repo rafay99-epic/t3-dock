@@ -51,7 +51,7 @@ export function App() {
           </button>
         </Empty>
       ) : scope.kind === "notAProject" ? (
-        <Empty icon="folder" text={`${scope.folderName} isn't a T3 project yet.`}>
+        <Empty icon="folder" text={`${scope.folderName} isn't a T3 project yet.`} detail="T3 will track threads for this folder.">
           <button type="button" className="primary" onClick={() => send({ type: "addProject", path: scope.folderPath })}>
             Add to T3
           </button>

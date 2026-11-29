@@ -38,6 +38,7 @@ export function ModelButton(props: {
   const label = option?.label ?? props.fallback.label;
   const provider = option?.provider ?? props.fallback.provider;
   const effort = value?.effort ? effortLabel(value.effort) : null;
+  const title = [option?.providerLabel, label, effort].filter(Boolean).join(" · ");
   return (
     <span className="model-chip">
       <button
@@ -45,7 +46,9 @@ export function ModelButton(props: {
         aria-haspopup="listbox"
         aria-expanded={open}
         disabled={props.disabled}
-        title={[option?.providerLabel, label, effort].filter(Boolean).join(" · ")}
+        title={title}
+        // The name can hide in a narrow box (icon only), so the accessible name doesn't rely on it.
+        aria-label={`Model: ${title}`}
         // The picker closes on any mousedown outside it; keep that from reopening it on the click that follows.
         onMouseDown={(e) => {
           if (open) e.stopPropagation();
@@ -53,7 +56,7 @@ export function ModelButton(props: {
         onClick={() => setOpen((o) => !o)}
       >
         {provider ? <ProviderIcon provider={provider} /> : null}
-        <span>{label}</span>
+        <span className="name">{label}</span>
         {effort ? <span className="effort">{effort}</span> : null}
         {props.disabled ? null : <i className="codicon codicon-chevron-down" aria-hidden />}
       </button>

@@ -1,5 +1,5 @@
-// The open thread's header for the panel: title, model, modes, run timer, breadcrumb for child
-// threads, and whether earlier turns exist above the loaded window. Pure.
+// The open thread's header for the panel: title, model, modes, run timer, what the run waits on the user
+// for, breadcrumb for child threads, and whether earlier turns exist above the loaded window. Pure.
 import * as DateTime from "effect/DateTime";
 import type { OrchestrationV2ThreadProjection } from "@t3tools/contracts";
 import type { ThreadStreamState } from "@t3tools/client-runtime/state/thread-stream";
@@ -7,6 +7,7 @@ import type { ModelRef, ThreadHeaderView } from "../panel/protocol.ts";
 import type { ShellState } from "../state/shell.ts";
 import { threadPullRequestView } from "../editor/pullRequests.ts";
 import { selectionEffortOption } from "./models.ts";
+import { attention } from "./threadList.ts";
 
 /** A run that is doing something now; "queued" runs wait behind it and show as queued messages. */
 const LIVE_RUN = new Set(["preparing", "starting", "running", "waiting"]);
@@ -45,6 +46,7 @@ export function threadHeader(projection: OrchestrationV2ThreadProjection, stream
   const thread = projection.thread;
   const liveRun = projection.runs.findLast((run) => LIVE_RUN.has(run.status));
   const project = shell.projects.get(thread.projectId);
+  const threadShell = shell.threads.get(thread.id);
   return {
     id: thread.id,
     title: thread.title || "Untitled thread",
@@ -54,6 +56,7 @@ export function threadHeader(projection: OrchestrationV2ThreadProjection, stream
     interactionMode: thread.interactionMode === "plan" ? "plan" : "default",
     running: liveRun !== undefined,
     runStartedAt: liveRun?.startedAt ? DateTime.toEpochMillis(liveRun.startedAt) : null,
+    attention: threadShell ? attention(threadShell) : null,
     breadcrumb: breadcrumb(shell, thread.id),
     hasEarlier: stream.historyCursor !== null,
     pullRequest: threadPullRequestView(thread),

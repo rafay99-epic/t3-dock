@@ -1,7 +1,7 @@
 // Cards for things that need the user: approvals, questions, secret requests, and plans. They send the
 // existing intents (respondApproval, answerQuestion, answerSecret); keys 1 to 9 pick an option.
-// Pending cards are alerts (announced once); resolved ones go quiet: muted title, clamped detail, a
-// tinted status icon.
+// Pending cards are labelled groups (the transcript's status line announces them once); resolved ones go
+// quiet: muted title, clamped detail, a tinted status icon.
 import { useState, type KeyboardEvent } from "react";
 import type { ApprovalOptionView, QuestionView, TranscriptRow } from "../../../src/panel/protocol.ts";
 import { send } from "../../bridge.ts";
@@ -18,7 +18,7 @@ function digitIndex(e: KeyboardEvent): number | null {
 
 /** A resolved card's status line: icon (with its tint class) and word. One expired look everywhere. */
 type Resolution = { readonly icon: string; readonly text: string };
-const EXPIRED: Resolution = { icon: "history", text: "Expired" };
+const EXPIRED: Resolution = { icon: "circle-slash muted", text: "Expired" };
 
 function ResolvedStatus({ status }: { status: Resolution }) {
   return (
@@ -53,7 +53,7 @@ export function ApprovalCard({ row }: { row: Row<"approval"> }) {
   return (
     <div
       className={`card approval${pending ? " pending" : row.status === "pending" ? "" : " resolved"}`}
-      role={pending ? "alert" : "group"}
+      role="group"
       aria-label={row.title}
       tabIndex={pending ? 0 : -1}
       onKeyDown={(e) => {
@@ -70,7 +70,7 @@ export function ApprovalCard({ row }: { row: Row<"approval"> }) {
       {pending ? (
         <div className="card-actions">
           {options.map((option, i) => (
-            <button key={option.decision} type="button" className={i === 0 ? "primary" : "secondary"} title={`Press ${i + 1}`} onClick={() => respond(option)}>
+            <button key={option.decision} type="button" className={i === 0 ? "primary" : option.decision === "decline" ? "secondary deny" : "secondary"} title={`Press ${i + 1}`} onClick={() => respond(option)}>
               {option.label}
             </button>
           ))}
@@ -84,8 +84,22 @@ export function ApprovalCard({ row }: { row: Row<"approval"> }) {
   );
 }
 
-/** Option marks: radio-like for single select, checkbox-like for multi (no codicon checkbox; debug-stop is the empty square). */
-const OPTION_ICON = { single: ["circle-large-outline", "pass-filled"], multi: ["debug-stop", "check"] } as const;
+/** Single-select marks, unpicked then picked. Multi select draws its own box (codicons have no empty checkbox). */
+const RADIO_ICON = ["circle-large-outline", "pass-filled"] as const;
+
+/** Arrow keys in a single-select group: focus the next or previous option (wrapping) and pick it. */
+function moveRadio(e: KeyboardEvent<HTMLDivElement>, onPick: (label: string) => void, labels: readonly string[]) {
+  const step = e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0;
+  if (step === 0) return;
+  const buttons = [...e.currentTarget.querySelectorAll<HTMLButtonElement>("button.option")];
+  const from = buttons.findIndex((b) => b === document.activeElement);
+  const to = (Math.max(from, 0) + step + buttons.length) % buttons.length;
+  const label = labels[to];
+  if (label === undefined) return;
+  e.preventDefault();
+  buttons[to]?.focus();
+  onPick(label);
+}
 
 /**
  * One question: options as radios (single select) or checkboxes (multi), plus a typed answer when the
@@ -94,7 +108,9 @@ const OPTION_ICON = { single: ["circle-large-outline", "pass-filled"], multi: ["
 function QuestionBlock({ question, value, keyed, onChange, onPick }: { question: QuestionView; value: readonly string[]; keyed: boolean; onChange: (next: readonly string[]) => void; onPick: (label: string) => void }) {
   const [custom, setCustom] = useState("");
   const chosen = new Set(value);
-  const [unpickedIcon, pickedIcon] = OPTION_ICON[question.multiSelect ? "multi" : "single"];
+  const [unpickedIcon, pickedIcon] = RADIO_ICON;
+  // Single select uses a roving tab stop: the picked option (or the first) is the one Tab lands on.
+  const tabStop = Math.max(question.options.findIndex((o) => chosen.has(o.label)), 0);
   return (
     <div className="question">
       <div className="question-header">{question.header}</div>
@@ -102,7 +118,12 @@ function QuestionBlock({ question, value, keyed, onChange, onPick }: { question:
         {question.question}
         {question.multiSelect ? <span className="question-note"> Pick any</span> : null}
       </div>
-      <div className="question-options" role={question.multiSelect ? "group" : "radiogroup"} aria-label={question.header}>
+      <div
+        className="question-options"
+        role={question.multiSelect ? "group" : "radiogroup"}
+        aria-label={question.header}
+        onKeyDown={question.multiSelect ? undefined : (e) => moveRadio(e, onPick, question.options.map((o) => o.label))}
+      >
         {question.options.map((option, i) => {
           const picked = chosen.has(option.label);
           return (
@@ -112,9 +133,16 @@ function QuestionBlock({ question, value, keyed, onChange, onPick }: { question:
               className={`option${picked ? " picked" : ""}`}
               role={question.multiSelect ? "checkbox" : "radio"}
               aria-checked={picked}
+              tabIndex={question.multiSelect || i === tabStop ? 0 : -1}
               onClick={() => onPick(option.label)}
             >
-              <i className={`codicon codicon-${picked ? pickedIcon : unpickedIcon} option-mark`} aria-hidden />
+              {question.multiSelect ? (
+                <span className="option-mark box" aria-hidden>
+                  {picked ? <i className="codicon codicon-check" /> : null}
+                </span>
+              ) : (
+                <i className={`codicon codicon-${picked ? pickedIcon : unpickedIcon} option-mark`} aria-hidden />
+              )}
               <span className="option-body">
                 <span className="option-label">{option.label}</span>
                 {option.description ? <span className="option-description">{option.description}</span> : null}
@@ -173,7 +201,7 @@ export function QuestionCard({ row }: { row: Row<"question"> }) {
             <div className="question-text">{q.question}</div>
             {answered ? (
               <div className="question-answer">
-                <i className="codicon codicon-check status-done" aria-hidden /> {row.answers?.[q.id] ?? row.answers?.[q.question] ?? (sent ? (picks[q.id] ?? []).join(", ") : "Answered")}
+                <i className="codicon codicon-check" aria-hidden /> {row.answers?.[q.id] ?? row.answers?.[q.question] ?? (sent ? (picks[q.id] ?? []).join(", ") : "Answered")}
               </div>
             ) : null}
           </div>
@@ -188,7 +216,7 @@ export function QuestionCard({ row }: { row: Row<"question"> }) {
   return (
     <div
       className="card question-card pending"
-      role="alert"
+      role="group"
       aria-label="Questions from the agent"
       tabIndex={0}
       onKeyDown={(e) => {
@@ -230,16 +258,16 @@ export function SecretCard({ row }: { row: Row<"secret"> }) {
   const [values, setValues] = useState<Readonly<Record<string, string>>>({});
   const [sent, setSent] = useState<"saved" | "declined" | null>(null);
   const pending = row.status === "pending" && sent === null;
-  const complete = row.fields.every((f) => (values[f.name] ?? "").trim() !== "");
   const answer = (decline: boolean) => {
     setSent(decline ? "declined" : "saved");
     send({ type: "answerSecret", requestId: row.requestId, values: decline ? {} : values });
     setValues({});
   };
   const status = SECRET_STATUS[sent === "saved" || row.status === "answered" ? "saved" : sent === "declined" ? "declined" : "closed"];
-  const hint = complete ? null : row.fields.length === 1 ? "Fill in the field" : row.fields.length === 2 ? "Fill in both fields" : "Fill in every field";
+  const empty = row.fields.filter((f) => (values[f.name] ?? "").trim() === "");
+  const hint = empty.length === 0 ? null : empty.length === 1 ? `Fill in ${empty[0]?.label ?? "the field"}` : `Fill in ${empty.length} fields`;
   return (
-    <div className={`card secret${pending ? " pending" : " resolved"}`} role={pending ? "alert" : undefined} aria-label={pending ? row.title : undefined}>
+    <div className={`card secret${pending ? " pending" : " resolved"}`} role={pending ? "group" : undefined} aria-label={pending ? row.title : undefined}>
       <div className="card-title">
         <i className="codicon codicon-key" aria-hidden />
         <span>{row.title}</span>
@@ -255,12 +283,12 @@ export function SecretCard({ row }: { row: Row<"secret"> }) {
           className="secret-form"
           onSubmit={(e) => {
             e.preventDefault();
-            if (complete) answer(false);
+            if (hint === null) answer(false);
           }}
         >
           {row.fields.map((field) => (
             <label key={field.name} className="secret-field">
-              {row.fields.length > 1 || field.label !== row.title ? <span>{field.label}</span> : null}
+              {row.fields.length > 1 || field.label !== row.title ? <span className="secret-label">{field.label}</span> : null}
               <input
                 className="field"
                 type={field.secret ? "password" : "text"}
@@ -275,7 +303,7 @@ export function SecretCard({ row }: { row: Row<"secret"> }) {
           ))}
           <div className="card-note">Sent straight to T3. Not stored in this thread.</div>
           <div className="card-actions">
-            <button type="submit" className="primary" disabled={!complete} title={hint ?? undefined}>
+            <button type="submit" className="primary" disabled={hint !== null} title={hint ?? undefined}>
               Save
             </button>
             <button type="button" className="secondary" onClick={() => answer(true)}>

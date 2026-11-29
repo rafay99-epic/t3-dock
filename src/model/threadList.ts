@@ -2,12 +2,13 @@
 // parent, like T3), newest activity first, split into Active / Snoozed / Settled. Pure; tested.
 import * as DateTime from "effect/DateTime";
 import { threadPullRequestView } from "../editor/pullRequests.ts";
-import type { ThreadRowView } from "../panel/protocol.ts";
+import type { ThreadAttention, ThreadRowView } from "../panel/protocol.ts";
 import { isListedThread, runStateOf, type ShellState, type ThreadShell } from "../state/shell.ts";
 
 const ms = (value: DateTime.DateTime | null | undefined) => (value ? DateTime.toEpochMillis(value) : 0);
 
-function attention(thread: ThreadShell): string | null {
+/** What the thread waits on the user for, if anything. Shared with the open thread's header. */
+export function attention(thread: ThreadShell): ThreadAttention | null {
   const request = thread.pendingRuntimeRequest;
   if (request === null) return null;
   // userOnly: secret and link cards, which only the user can answer.

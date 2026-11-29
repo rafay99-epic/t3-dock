@@ -1,5 +1,6 @@
 // The header PR chip's menu: open in browser, watch or stop watching checks, sync now, and link a PR by
-// URL or number. Closes on Escape, a click outside, or after an action; results arrive on the shell.
+// URL or number. Closes on Escape, a press outside, or after an action (the chip takes focus back);
+// results arrive on the shell.
 import { useEffect, useRef, useState } from "react";
 import type { PullRequestView } from "../../../src/panel/protocol.ts";
 import { send } from "../../bridge.ts";
@@ -9,18 +10,18 @@ export function PullRequestMenu({ pullRequest: pr, threadId, onClose }: { pullRe
   const [linking, setLinking] = useState(pr === null);
 
   useEffect(() => {
-    const onDown = (e: MouseEvent) => {
-      // The chip toggles the menu itself; a click on it isn't "outside".
+    const onDown = (e: PointerEvent) => {
+      // The chip toggles the menu itself; a press on it isn't "outside".
       if (e.target instanceof Node && !root.current?.parentElement?.contains(e.target)) onClose();
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };
-    document.addEventListener("mousedown", onDown);
+    document.addEventListener("pointerdown", onDown);
     document.addEventListener("keydown", onKey);
     root.current?.querySelector<HTMLElement>("button, input")?.focus();
     return () => {
-      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("pointerdown", onDown);
       document.removeEventListener("keydown", onKey);
     };
   }, [onClose]);

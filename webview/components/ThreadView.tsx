@@ -1,5 +1,6 @@
-// An open thread: header (back, breadcrumb for child threads, title, run spinner and timer, PR chip,
-// agents), the transcript, and the composer (which carries the model chip).
+// An open thread: header (back, breadcrumb for child threads, title, run spinner (a bell while the run
+// waits on the user) and timer, PR chip, agents), the transcript, and the composer (which carries the
+// model chip).
 import type { ThreadHeaderView } from "../../src/panel/protocol.ts";
 import { send } from "../bridge.ts";
 import { Transcript } from "./transcript/Transcript.tsx";
@@ -28,7 +29,7 @@ export function ThreadView({ header }: { header: ThreadHeaderView }) {
           {header.breadcrumb.length > 0 ? <span className="parent">{parent?.title}</span> : null}
           <h1 title={header.title}>{header.title}</h1>
         </div>
-        {header.running ? <RunStatus startedAt={header.runStartedAt} /> : null}
+        {header.running || header.attention !== null ? <RunStatus startedAt={header.runStartedAt} waiting={header.attention !== null} /> : null}
         <PullRequestChip pullRequest={header.pullRequest} threadId={header.id} />
         <AgentsButton header={header} />
       </header>
@@ -39,14 +40,14 @@ export function ThreadView({ header }: { header: ThreadHeaderView }) {
 }
 
 /**
- * Spinner plus elapsed time ("4m 12s") for the active run; its own component so the tick re-renders only
- * this. Not a live region: a screen reader would announce every second.
+ * Spinner (or the waiting bell) plus elapsed time ("4m 12s") for the active run; its own component so the
+ * tick re-renders only this. Not a live region: a screen reader would announce every second.
  */
-function RunStatus({ startedAt }: { startedAt: number | null }) {
+function RunStatus({ startedAt, waiting }: { startedAt: number | null; waiting: boolean }) {
   const now = useNow(startedAt !== null);
   return (
     <span className="run-status">
-      <StatusIcon status="running" label="Running" />
+      {waiting ? <StatusIcon status="waiting" label="Waiting for you" /> : <StatusIcon status="running" label="Running" />}
       {startedAt !== null ? <span className="run-time">{formatDuration(now - startedAt)}</span> : null}
     </span>
   );

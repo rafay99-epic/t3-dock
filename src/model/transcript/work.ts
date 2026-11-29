@@ -69,6 +69,17 @@ function inputSummary(input: unknown): string | null {
   return text.length > 160 ? `${text.slice(0, 159)}…` : text;
 }
 
+/** Longest failure message a tool entry carries (the row clamps it to two lines). */
+const TOOL_ERROR_CHARS = 300;
+
+/** A failed tool's error text: its output as a string, or the output's error/message field. Null when T3 withheld it. */
+function toolError(output: unknown): string | null {
+  const text = typeof output === "string" ? output : inputField(output, "error", "message");
+  const flat = text?.replace(/\s+/g, " ").trim();
+  if (!flat) return null;
+  return flat.length > TOOL_ERROR_CHARS ? `${flat.slice(0, TOOL_ERROR_CHARS - 1)}…` : flat;
+}
+
 /** The work entry for one work item. */
 export function workEntry(item: Item, live: boolean): WorkEntryView | null {
   const status = itemStatus(item, live);
@@ -114,7 +125,8 @@ export function workEntry(item: Item, live: boolean): WorkEntryView | null {
       const title = item.title ?? toolLabel(item.toolName);
       const server = /^mcp__(.+?)__/.exec(name)?.[1];
       const named = item.title && server ? `${server}: ${item.title}` : title;
-      return { kind: "tool", id: item.id, title: named, detail: item.title ? null : inputSummary(item.input), status };
+      const error = status === "failed" ? toolError(item.output) : null;
+      return { kind: "tool", id: item.id, title: named, detail: item.title ? null : inputSummary(item.input), status, ...(error ? { error } : {}) };
     }
     default:
       return null;
@@ -127,15 +139,15 @@ export function groupStatus(entries: readonly WorkEntryView[]): ItemStatus {
   return entries.some((e) => e.status === "failed" && e.kind !== "thought") ? "failed" : "done";
 }
 
-/** Longest command a running group's line names; longer ones are counted instead (the entry shows them). */
-const LIVE_COMMAND_CHARS = 24;
+/** Longest command or tool title a running group's line names; longer ones are generalized (the entry shows them). */
+const LIVE_LABEL_CHARS = 24;
 
 /** What a running entry is doing right now, in plain words. `commands`: how many commands are running. */
 function liveLabel(entry: WorkEntryView, commands: number): string {
   switch (entry.kind) {
     case "command": {
       const label = entry.title ?? firstLine(entry.command, 80);
-      if (commands === 1 && label.length <= LIVE_COMMAND_CHARS) return `Running ${label}`;
+      if (commands === 1 && label.length <= LIVE_LABEL_CHARS) return `Running ${label}`;
       return commands === 1 ? "Running a command" : `Running ${commands} commands`;
     }
     case "edit":
@@ -145,7 +157,7 @@ function liveLabel(entry: WorkEntryView, commands: number): string {
     case "search":
       return entry.web ? `Searching the web for ${entry.query}` : `Searching for ${firstLine(entry.query, 60)}`;
     case "tool":
-      return `Running ${entry.title}`;
+      return entry.title.length <= LIVE_LABEL_CHARS ? `Running ${entry.title}` : "Running a tool";
     case "thought":
       return "Thinking";
   }

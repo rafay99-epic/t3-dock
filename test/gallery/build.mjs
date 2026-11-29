@@ -55,10 +55,15 @@ function shoot(s) {
   const attempt = () =>
     new Promise((resolve) => {
       const child = spawn(process.execPath, args, { stdio: ["ignore", "pipe", "pipe"] });
+      // Headless Chrome occasionally hangs; kill it so one shot can't stall the run (the retry gets a fresh one).
+      const killer = setTimeout(() => child.kill("SIGKILL"), waitFor(s) + 30_000);
       let out = "";
       child.stdout.on("data", (d) => (out += d));
       child.stderr.on("data", (d) => (out += d));
-      child.on("close", (code) => resolve({ code, out }));
+      child.on("close", (code) => {
+        clearTimeout(killer);
+        resolve({ code, out });
+      });
     });
   return attempt()
     .then((r) => (r.code === 0 ? r : attempt()))

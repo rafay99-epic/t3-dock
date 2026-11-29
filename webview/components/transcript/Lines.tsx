@@ -57,23 +57,25 @@ export function TurnRow({ row }: { row: Row<"turn"> }) {
   const files = filesLabel(row.filesChanged);
   return (
     <div className="turn">
-      {folds ? (
-        <FoldLine open={open} onToggle={() => setOpen(!open)}>
-          {row.failed ? <StatusIcon status="failed" /> : null}
-          <span>{label}</span>
-        </FoldLine>
-      ) : (
-        <span className="fold-line static">
-          <StatusIcon status={row.failed ? "failed" : row.interrupted ? "stopped" : "done"} />
-          <span>{label}</span>
-        </span>
-      )}
-      {files ? (
-        <>
-          <span aria-hidden>·</span>
-          <span className="turn-files">{files}</span>
-        </>
-      ) : null}
+      <span className="turn-sum">
+        {folds ? (
+          <FoldLine open={open} onToggle={() => setOpen(!open)}>
+            {row.failed ? <StatusIcon status="failed" /> : null}
+            <span>{label}</span>
+          </FoldLine>
+        ) : (
+          <span className="fold-line static">
+            <StatusIcon status={row.failed ? "failed" : row.interrupted ? "stopped" : "done"} />
+            <span>{label}</span>
+          </span>
+        )}
+        {files ? (
+          <>
+            <span aria-hidden>·</span>
+            <span className="turn-files">{files}</span>
+          </>
+        ) : null}
+      </span>
       {row.diffable ? (
         <button type="button" className="link turn-diff" onClick={() => send({ type: "openTurnDiff", runId: row.runId })}>
           Open diff
@@ -88,7 +90,7 @@ export function TurnRow({ row }: { row: Row<"turn"> }) {
 const DIVIDER_ICON: Record<Row<"divider">["icon"], string> = {
   compaction: "fold",
   model: "arrow-swap",
-  handoff: "arrow-swap",
+  handoff: "arrow-right",
   fork: "repo-forked",
   interrupt: "circle-slash",
   info: "info",

@@ -64,16 +64,29 @@ function EntryView({ entry }: { entry: WorkEntryView }) {
         </div>
       );
     case "tool":
-      return (
-        <div className="entry" title={entry.detail ?? entry.title}>
-          <EntryIcon status={entry.status} idle="symbol-method" />
-          <span className="entry-main">{entry.title}</span>
-          {entry.detail ? <span className="entry-dim mono">{entry.detail}</span> : null}
-        </div>
-      );
+      return <ToolEntry entry={entry} />;
     case "thought":
       return <ThoughtEntry entry={entry} />;
   }
+}
+
+/** A tool call. Failed: its error under it (one muted line, two at most), or "Failed" as the title when T3 sent none. */
+function ToolEntry({ entry }: { entry: Entry<"tool"> }) {
+  const failed = entry.status === "failed";
+  return (
+    <>
+      <div className="entry" title={failed && !entry.error ? "Failed" : (entry.detail ?? entry.title)}>
+        <EntryIcon status={entry.status} idle="symbol-method" />
+        <span className="entry-main">{entry.title}</span>
+        {entry.detail ? <span className="entry-dim mono">{entry.detail}</span> : null}
+      </div>
+      {failed && entry.error ? (
+        <div className="entry-error" title={entry.error}>
+          {entry.error}
+        </div>
+      ) : null}
+    </>
+  );
 }
 
 /** An edit: opens the native diff, real file on the right. */

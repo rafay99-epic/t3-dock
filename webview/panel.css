@@ -29,7 +29,11 @@
   --fs-meta: calc(var(--vscode-font-size) - 2px);
   --fs-small: calc(var(--vscode-font-size) - 1px);
 }
-body.vscode-light { --muted: color-mix(in srgb, var(--vscode-descriptionForeground) 78%, transparent); }
+body.vscode-light {
+  --muted: color-mix(in srgb, var(--vscode-descriptionForeground) 78%, transparent);
+  /* charts-blue is too light on white; the progress bar blue reads as "running" at AA. */
+  --running: var(--vscode-progressBar-background, var(--vscode-textLink-foreground));
+}
 
 /* Status icon tints for StatusIcon (components/icons.tsx). Only icons get color; text stays --fg/--muted. */
 .status-running { color: var(--running); }
@@ -90,7 +94,8 @@ button.link:hover { text-decoration: underline; }
 }
 .row:active, .family-row:active { background: var(--vscode-list-inactiveSelectionBackground); }
 
-/* High contrast: dashed hover edges, solid edges on whatever is selected, visible card borders. */
+/* High contrast: dashed hover edges, solid edges on whatever is selected, visible card borders (the
+   active border on cards still waiting or live), and a bolder primary button (HC fills are all black). */
 body:is(.vscode-high-contrast, .vscode-high-contrast-light) {
   & :is(.row, .option, .entry, .family-row, .model-list button, .composer-suggest button, .pr-menu > button):hover:not(:focus-visible) {
     outline: 1px dashed var(--vscode-contrastActiveBorder, transparent);
@@ -101,7 +106,8 @@ body:is(.vscode-high-contrast, .vscode-high-contrast-light) {
     outline-offset: -1px;
   }
   & :is(.card, .agent-card) { border-color: var(--vscode-contrastBorder, var(--border)); }
-  & .agent-card:is([data-status="running"], [data-status="waiting"], [data-status="failed"]) { border-color: var(--vscode-contrastActiveBorder, var(--border)); }
+  & :is(.card.pending, .agent-card:is([data-status="running"], [data-status="waiting"], [data-status="failed"])) { border-color: var(--vscode-contrastActiveBorder, var(--border)); }
+  & button.primary { font-weight: 600; }
 }
 
 /* Banners: the theme's validation colors; text stays --fg, the icon carries the tone. */
@@ -129,14 +135,38 @@ body:is(.vscode-high-contrast, .vscode-high-contrast-light) {
 .empty p { margin: 0; max-width: 260px; }
 .empty .detail { font-size: var(--fs-small); margin-top: -6px; }
 
-/* Header bar. A size container: narrow headers drop the PR words (editor.css). */
-.bar { display: flex; align-items: center; gap: 6px; padding: 6px 8px 6px 12px; min-height: 35px; border-bottom: 1px solid var(--border); flex: none; container-type: inline-size; }
-.bar h1 { margin: 0; font-size: 1em; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
-.bar select { flex: 1; min-width: 0; background: transparent; color: var(--fg); border: 0; font-weight: 600; font-size: 1em; }
-.bar .crumbs { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+/* Header bar. A size container (and the PR menu's anchor): narrow headers drop the PR words
+   (editor.css) and then the run timer, so the title keeps at least 14ch. */
+.bar { position: relative; display: flex; align-items: center; gap: 6px; padding: 6px 8px 6px 12px; min-height: 35px; border-bottom: 1px solid var(--border); flex: none; container-type: inline-size; }
+.bar h1 { margin: 0; font-size: 1em; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 14ch; }
+.bar .crumbs { flex: 1; min-width: 14ch; display: flex; flex-direction: column; }
 .bar .crumbs .parent { font-size: var(--fs-meta); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .run-status { display: inline-flex; align-items: center; gap: 4px; flex: none; }
 .run-time { color: var(--muted); font-size: var(--fs-meta); }
+@container (max-width: 340px) {
+  .run-time { display: none; }
+}
+/* Project switcher: sized to its title, with the same 12px chevron as the composer selects. */
+.project-select { position: relative; display: inline-flex; align-items: center; flex: 0 1 auto; min-width: 0; }
+.project-select > .codicon { position: absolute; right: 2px; font-size: 12px; color: var(--muted); pointer-events: none; }
+.project-select > select {
+  appearance: none;
+  field-sizing: content;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0 16px 0 2px;
+  background: transparent;
+  color: var(--fg);
+  border: 0;
+  border-radius: 4px;
+  font: inherit;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.project-select > select:hover { background: var(--vscode-toolbar-hoverBackground); }
+.project-select option { font-weight: 400; background: var(--vscode-dropdown-background, var(--input-bg)); color: var(--vscode-dropdown-foreground, var(--fg)); }
 
 /* Thread list. A size container so rows can shed detail when the sidebar is narrow. */
 .threads { display: flex; flex-direction: column; min-height: 0; flex: 1; container-type: inline-size; }
@@ -162,7 +192,8 @@ ul.rows { list-style: none; margin: 0; padding: 2px 4px; overflow-y: auto; }
 .row > .codicon { flex: none; }
 .row .title { flex: 1; min-width: 10ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .row.unread .title { font-weight: 600; }
-.row .unread-dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--vscode-focusBorder); }
+/* Unread idle rows: a dot in the leading icon slot, centered in the same 16px as every other icon. */
+.row.idle > .codicon.unread-mark { width: 16px; font-size: 8px; text-align: center; color: var(--vscode-focusBorder); }
 .row .meta { color: var(--muted); font-size: var(--fs-meta); white-space: nowrap; min-width: 4em; text-align: right; }
 .row .agents { display: inline-flex; align-items: center; gap: 2px; color: var(--muted); font-size: var(--fs-meta); flex: none; }
 .row .agents > .codicon { color: var(--running); }
@@ -171,6 +202,8 @@ ul.rows { list-style: none; margin: 0; padding: 2px 4px; overflow-y: auto; }
 .row.idle > .codicon { color: var(--muted); }
 @container (max-width: 340px) {
   .row .agents-n, .row .pr-number { display: none; }
+  /* The needs-input verb goes to screen readers only; the icon and its tooltip carry it. */
+  .row.attention .meta { position: absolute; width: 1px; height: 1px; min-width: 0; overflow: hidden; clip: rect(0 0 0 0); }
 }
 .shelf > button { width: 100%; display: flex; align-items: center; gap: 4px; padding: 6px 6px 2px; color: var(--muted); font-size: var(--fs-meta); text-transform: uppercase; letter-spacing: 0.04em; }
 .shelf .count { margin-left: auto; }

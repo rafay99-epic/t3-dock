@@ -33,12 +33,15 @@ export interface PullRequestView {
   readonly watching: boolean;
 }
 
+/** What a needs-input thread waits on: an approval, a question, or a secret only the user can give. */
+export type ThreadAttention = "approval" | "question" | "key needed";
+
 export interface ThreadRowView {
   readonly id: string;
   readonly title: string;
   readonly state: RunState;
-  /** "approval" / "question" / "key needed" when state is needs-input. */
-  readonly attention: string | null;
+  /** Set when state is needs-input. */
+  readonly attention: ThreadAttention | null;
   readonly updatedAt: number;
   readonly unread: boolean;
   readonly shelf: "active" | "snoozed" | "settled";
@@ -80,11 +83,12 @@ export type WorkEntryView =
   | { readonly kind: "edit"; readonly id: string; readonly path: string; readonly additions: number; readonly deletions: number; readonly status: ItemStatus }
   | { readonly kind: "read"; readonly id: string; readonly paths: readonly string[]; readonly status: ItemStatus }
   | { readonly kind: "search"; readonly id: string; readonly query: string; readonly web: boolean; readonly status: ItemStatus }
-  | { readonly kind: "tool"; readonly id: string; readonly title: string; readonly detail: string | null; readonly status: ItemStatus }
+  | { readonly kind: "tool"; readonly id: string; readonly title: string; readonly detail: string | null; readonly status: ItemStatus; readonly error?: string }
   /** Reading: thinking between tool calls, folded into the work group it belongs to. */
   | { readonly kind: "thought"; readonly id: string; readonly text: string; readonly durationMs: number | null; readonly status: ItemStatus };
 // Reading: on command entries, `title` is T3's description of the command and `outputOmitted` means the
-// output wasn't sent with the item (fetch it with loadCommandOutput).
+// output wasn't sent with the item (fetch it with loadCommandOutput). On a failed tool entry, `error` is
+// the start of the tool's error output when T3 sent it with the item.
 
 export type ItemStatus = "running" | "done" | "failed";
 
@@ -163,6 +167,8 @@ export interface ThreadHeaderView {
   readonly running: boolean;
   /** Epoch ms the current run started, for the elapsed timer. */
   readonly runStartedAt: number | null;
+  /** The run waits on the user (same source as the thread row's needs-input); the header shows a bell, not the spinner. */
+  readonly attention: ThreadAttention | null;
   /** Parent chain for a child thread (subagent, delegated, side chat): oldest first. */
   readonly breadcrumb: readonly { readonly id: string; readonly title: string }[];
   /** More turns exist above the loaded window ("Load earlier turns"). */

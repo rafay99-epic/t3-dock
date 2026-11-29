@@ -57,6 +57,13 @@ const dark = {
   "quickInput-foreground": "#cccccc",
   "quickInputList-focusBackground": "#04395e",
   "quickInputList-focusForeground": "#ffffff",
+  disabledForeground: "#cccccc80",
+  "dropdown-border": "#3c3c3c",
+  "textPreformat-background": "#3c3c3c",
+  "textPreformat-foreground": "#d0d0d0",
+  "list-inactiveSelectionBackground": "#37373d",
+  "list-warningForeground": "#cca700",
+  "list-errorForeground": "#f88070",
 };
 
 const light = {
@@ -108,6 +115,11 @@ const light = {
   "quickInput-foreground": "#3b3b3b",
   "quickInputList-focusBackground": "#e8e8e8",
   "quickInputList-focusForeground": "#000000",
+  disabledForeground: "#61616180",
+  "dropdown-border": "#cecece",
+  "list-warningForeground": "#855f00",
+  "list-errorForeground": "#b01011",
+  "list-inactiveSelectionBackground": "#e4e6f1",
 };
 
 const highContrast = {
@@ -159,6 +171,10 @@ const highContrast = {
   "quickInput-foreground": "#ffffff",
   "quickInputList-focusBackground": "#000000",
   "quickInputList-focusForeground": "#ffffff",
+  contrastBorder: "#6fc3df",
+  contrastActiveBorder: "#f38518",
+  "button-border": "#6fc3df",
+  disabledForeground: "#a5a5a5",
 };
 
 /** CSS declarations for `html`, from a variable map. */

@@ -1,7 +1,7 @@
 // This project's threads: Active first, Snoozed and Settled folded. Status is an icon plus a word,
-// never color alone; a needs-input row's icon says what it needs.
+// never color alone; a needs-input row's icon says what it needs and its word is what to do.
 import { useState } from "react";
-import type { ProjectView, ThreadRowView } from "../../../src/panel/protocol.ts";
+import type { ProjectView, ThreadAttention, ThreadRowView } from "../../../src/panel/protocol.ts";
 import { send } from "../../bridge.ts";
 import { useStore } from "../../store.ts";
 import { relativeTime } from "../format.ts";
@@ -9,8 +9,14 @@ import { StatusIcon } from "../icons.tsx";
 import { NewThreadComposer } from "../composer/NewThreadComposer.tsx";
 import { PullRequestChip } from "../header/PullRequestChip.tsx";
 
-/** Needs-input icon by `attention` kind; anything else gets the generic bell. */
-const NEEDS_ICON: Record<string, string> = { approval: "shield", question: "question", "key needed": "key" };
+/** Needs-input icon, the row's verb, and the icon's tooltip (the verb hides on narrow rows), by `attention`. */
+const NEEDS: Record<ThreadAttention, { icon: string; verb: string; title: string }> = {
+  approval: { icon: "shield", verb: "approve", title: "Needs your approval" },
+  question: { icon: "question", verb: "answer", title: "Has a question for you" },
+  "key needed": { icon: "key", verb: "add key", title: "Needs a key" },
+};
+/** A needs-input row with no known kind. */
+const NEEDS_ANY = { icon: "bell-dot", verb: "needs you", title: "Needs you" };
 
 export function ThreadList({ project, others }: { project: ProjectView; others: readonly ProjectView[] }) {
   const rows = useStore((s) => s.threads);
@@ -26,13 +32,16 @@ export function ThreadList({ project, others }: { project: ProjectView; others: 
       <header className="bar">
         <i className="codicon codicon-folder" aria-hidden />
         {others.length > 0 ? (
-          <select aria-label="Project" value={project.id} onChange={(e) => send({ type: "switchProject", projectId: e.target.value })}>
-            {[project, ...others].map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.title}
-              </option>
-            ))}
-          </select>
+          <span className="project-select">
+            <select aria-label="Project" value={project.id} onChange={(e) => send({ type: "switchProject", projectId: e.target.value })}>
+              {[project, ...others].map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.title}
+                </option>
+              ))}
+            </select>
+            <i className="codicon codicon-chevron-down" aria-hidden />
+          </span>
         ) : (
           <h1 title={project.root}>{project.title}</h1>
         )}
@@ -94,19 +103,14 @@ export function ThreadList({ project, others }: { project: ProjectView; others: 
 }
 
 function Row({ row }: { row: ThreadRowView }) {
-  const word = row.state === "running" ? "running" : row.state === "needs-input" ? (row.attention ?? "needs you") : row.state === "failed" ? "failed" : relativeTime(row.updatedAt);
+  const word = row.state === "running" ? "running" : row.state === "needs-input" ? needsOf(row).verb : row.state === "failed" ? "failed" : relativeTime(row.updatedAt);
   const tone = row.state === "needs-input" ? "attention" : row.state;
   return (
     <li>
       <button type="button" className={`row ${tone}${row.unread ? " unread" : ""}`} onClick={() => send({ type: "openThread", threadId: row.id })}>
         <RowIcon row={row} />
         <span className="title">{row.title}</span>
-        {row.unread ? (
-          <>
-            <span className="unread-dot" aria-hidden />
-            <span className="sr-only">unread</span>
-          </>
-        ) : null}
+        {row.unread ? <span className="sr-only">unread</span> : null}
         {row.liveAgents > 0 ? (
           <span className="agents" title={`${row.liveAgents} agents running`}>
             <i className="codicon codicon-hubot" aria-hidden />
@@ -123,16 +127,23 @@ function Row({ row }: { row: ThreadRowView }) {
   );
 }
 
-/** Decorative: the meta word next to it says the same thing. */
+const needsOf = (row: ThreadRowView) => (row.attention ? NEEDS[row.attention] : NEEDS_ANY);
+
+/**
+ * Decorative: the meta word (or the sr-only "unread") says the same thing. Idle rows show a dot when
+ * unread and an empty slot otherwise, so the column stays aligned without a ring on every quiet row.
+ */
 function RowIcon({ row }: { row: ThreadRowView }) {
   switch (row.state) {
     case "running":
       return <StatusIcon status="running" />;
     case "failed":
       return <StatusIcon status="failed" />;
-    case "needs-input":
-      return <i className={`codicon codicon-${NEEDS_ICON[row.attention ?? ""] ?? "bell-dot"} status-waiting`} aria-hidden />;
+    case "needs-input": {
+      const needs = needsOf(row);
+      return <i className={`codicon codicon-${needs.icon} status-waiting`} title={needs.title} aria-hidden />;
+    }
     case "idle":
-      return <i className="codicon codicon-circle-outline" aria-hidden />;
+      return row.unread ? <i className="codicon codicon-circle-filled unread-mark" aria-hidden /> : <i className="codicon codicon-blank" aria-hidden />;
   }
 }

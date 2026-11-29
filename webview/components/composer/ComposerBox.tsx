@@ -201,7 +201,7 @@ export function ComposerBox(props: {
       {failed.map((image) => (
         <p key={image.localId} className="composer-upload-error" title={image.error ?? undefined}>
           <i className="codicon codicon-error" aria-hidden />
-          <span>{image.name} didn't upload. Remove it or try again.</span>
+          <span>{image.name} didn't upload. Remove it and attach it again.</span>
         </p>
       ))}
       <textarea
@@ -225,11 +225,11 @@ export function ComposerBox(props: {
         }}
       />
       <div className="composer-foot">
-        <button type="button" className="icon" title="Attach images" aria-label="Attach images" onClick={() => fileInput.current?.click()}>
+        <button type="button" className="icon attach" title="Attach images" aria-label="Attach images" onClick={() => fileInput.current?.click()}>
           <i className="codicon codicon-file-media" aria-hidden />
         </button>
-        <button type="button" className="icon" title="Attach the active file or selection" aria-label="Attach the active file or selection" onClick={() => send({ type: "attachEditor" })}>
-          <i className="codicon codicon-file-code" aria-hidden />
+        <button type="button" className="icon attach" title="Attach the active file or selection" aria-label="Attach the active file or selection" onClick={() => send({ type: "attachEditor" })}>
+          <i className="codicon codicon-code" aria-hidden />
         </button>
         <input
           ref={fileInput}
@@ -243,8 +243,7 @@ export function ComposerBox(props: {
           }}
         />
         {props.controls}
-        <span className="spacer" />
-        {props.actions}
+        <span className="composer-actions">{props.actions}</span>
       </div>
       {draft.error ? (
         <div className="composer-error" role="alert">
@@ -259,7 +258,7 @@ export function ComposerBox(props: {
   );
 }
 
-/** An attached image: dimmed with a progress bar while uploading, marked when the upload failed. */
+/** An attached image: dimmed with a progress bar while uploading, outlined with a warning badge when the upload failed. */
 function Thumbnail({ image, onRemove }: { image: LocalImage; onRemove: () => void }) {
   const percent = Math.round(image.progress * 100);
   return (
@@ -270,7 +269,7 @@ function Thumbnail({ image, onRemove }: { image: LocalImage; onRemove: () => voi
           <span style={{ width: `${percent}%` }} />
         </span>
       ) : null}
-      {image.status === "failed" ? <i className="codicon codicon-error failed-mark" role="img" aria-label="Upload failed" /> : null}
+      {image.status === "failed" ? <i className="codicon codicon-warning failed-mark" role="img" aria-label="Upload failed" /> : null}
       <button type="button" aria-label={`Remove ${image.name}`} onClick={onRemove}>
         <i className="codicon codicon-close" aria-hidden />
       </button>

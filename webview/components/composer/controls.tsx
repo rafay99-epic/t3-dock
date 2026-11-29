@@ -43,7 +43,7 @@ export function RuntimeModeSelect({ value, onChange }: { value: string; onChange
 export function PlanToggle({ on, onToggle }: { on: boolean; onToggle: () => void }) {
   return (
     <button type="button" className={`composer-toggle${on ? " on" : ""}`} aria-pressed={on} aria-label="Plan" title={on ? "Plan mode is on" : "Plan first"} onClick={onToggle}>
-      <i className="codicon codicon-checklist" aria-hidden />
+      <i className="codicon codicon-notebook" aria-hidden />
       <span className="label">Plan</span>
     </button>
   );

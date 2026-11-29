@@ -1,9 +1,8 @@
 /* Markdown extras: headings, links, code blocks with an insert/copy bar, task icons, file links.
    Base markdown styles live in panel.css; rules here override them where the two overlap. */
-.markdown h1, .markdown h2, .markdown h3 { font-weight: 600; }
-.markdown h1 { font-size: 1.2em; }
-.markdown h2 { font-size: 1.1em; }
-.markdown h3 { font-size: 1em; }
+.markdown h1 { font-size: 1.25em; font-weight: 700; }
+.markdown h2 { font-size: 1.12em; font-weight: 600; margin-top: 1em; }
+.markdown h3 { font-size: 1em; font-weight: 600; }
 
 /* Links: a quiet underline at rest, full on hover. External links carry a small link-external mark. */
 .markdown a, .markdown .file-anchor { color: var(--link); text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); text-underline-offset: 2px; }
@@ -18,11 +17,12 @@
 
 /* Code blocks: bordered so they hold their shape on light themes where the block matches the sidebar. */
 .markdown .codeblock { margin: 0.5em 0; border: 1px solid var(--vscode-widget-border, var(--border)); border-radius: var(--radius); background: var(--vscode-textCodeBlock-background); overflow: hidden; }
-.markdown .codeblock pre { margin: 0; border-radius: 0; padding: 4px 10px 8px; font-size: var(--fs-small); line-height: 1.45; }
+/* Long lines scroll sideways (with a thin bar as the cue) instead of being clipped. */
+.markdown .codeblock pre { margin: 0; border-radius: 0; padding: 4px 10px 8px; font-size: var(--fs-small); line-height: 1.45; overflow-x: auto; scrollbar-width: thin; }
 .markdown .codeblock pre code { font-size: inherit; }
 .markdown .codeblock-bar { display: flex; align-items: center; justify-content: flex-start; padding: 2px 4px 0 10px; min-height: 22px; }
 .markdown .codeblock-lang { margin-right: auto; font-size: var(--fs-meta); color: var(--vscode-descriptionForeground); }
-.markdown .codeblock-bar button.icon { opacity: 0.55; }
+.markdown .codeblock-bar button.icon { opacity: 0.75; }
 .markdown .codeblock-bar button.icon:hover, .markdown .codeblock-bar button.icon:focus-visible { opacity: 1; }
 
 /* Tables: header row on the code background. */

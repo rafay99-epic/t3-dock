@@ -1,7 +1,7 @@
 // The Agents overlay: the open thread's whole family (orchestrator, delegated threads, subagents, forks
 // and side chats) with status, click to open; plus the thread's agent actions: hand off to another
-// model, fork, side chat, and merge back from a side chat. Escape closes it and focus goes back to the
-// header's Agents button.
+// model, fork, side chat, and merge back (the primary action in a side chat). Escape closes it and
+// focus goes back to the header's Agents button.
 import { useEffect, useRef, useState } from "react";
 import type { FamilyMemberView, ThreadHeaderView } from "../../../src/panel/protocol.ts";
 import { send } from "../../bridge.ts";
@@ -68,20 +68,20 @@ export function FamilyOverlay({ header, members, onClose, onRefresh }: { header:
             <HandOffForm header={header} onDone={onClose} onCancel={() => setHandOff(false)} />
           ) : (
             <>
-              <button type="button" className="family-action" onClick={() => setHandOff(true)}>
-                <i className="codicon codicon-send" aria-hidden /> Hand off to another model
-              </button>
-              <button type="button" className="family-action" title="A new thread from this point; the original stays as it is" onClick={() => act({ type: "forkThread", sideChat: false })}>
-                <i className="codicon codicon-repo-forked" aria-hidden /> Fork from here
-              </button>
-              <button type="button" className="family-action" title="Ask a side question, then merge back what's useful" onClick={() => act({ type: "forkThread", sideChat: true })}>
-                <i className="codicon codicon-comment-discussion" aria-hidden /> Side chat
-              </button>
               {sideChat ? (
-                <button type="button" className="family-action" title="Bring this side chat into the thread it came from" onClick={() => act({ type: "mergeBack" })}>
+                <button type="button" className="primary family-action" title="Bring this side chat into the thread it came from" onClick={() => act({ type: "mergeBack" })}>
                   <i className="codicon codicon-git-merge" aria-hidden /> Merge back
                 </button>
               ) : null}
+              <button type="button" className="secondary family-action" onClick={() => setHandOff(true)}>
+                <i className="codicon codicon-send" aria-hidden /> Hand off to another model
+              </button>
+              <button type="button" className="secondary family-action" title="A new thread from this point; the original stays as it is" onClick={() => act({ type: "forkThread", sideChat: false })}>
+                <i className="codicon codicon-repo-forked" aria-hidden /> Fork from here
+              </button>
+              <button type="button" className="secondary family-action" title="Ask a side question, then merge back what's useful" onClick={() => act({ type: "forkThread", sideChat: true })}>
+                <i className="codicon codicon-comment-discussion" aria-hidden /> Side chat
+              </button>
             </>
           )}
         </div>
@@ -163,17 +163,20 @@ function HandOffForm({ header, onDone, onCancel }: { header: ThreadHeaderView; o
       ) : (
         <label className="handoff-field">
           <span>Model</span>
-          <select className="handoff-model" value={choice} onChange={(e) => setChoice(e.target.value)}>
-            {[...byProvider(catalog)].map(([provider, options]) => (
-              <optgroup key={provider} label={provider}>
-                {options.map((m) => (
-                  <option key={modelKey(m)} value={modelKey(m)}>
-                    {m.label}
-                  </option>
-                ))}
-              </optgroup>
-            ))}
-          </select>
+          <span className="handoff-select">
+            <select className="handoff-model" value={choice} onChange={(e) => setChoice(e.target.value)}>
+              {[...byProvider(catalog)].map(([provider, options]) => (
+                <optgroup key={provider} label={provider}>
+                  {options.map((m) => (
+                    <option key={modelKey(m)} value={modelKey(m)}>
+                      {m.label}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
+            <i className="codicon codicon-chevron-down" aria-hidden />
+          </span>
         </label>
       )}
       <div className="handoff-buttons">

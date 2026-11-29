@@ -97,6 +97,15 @@ test("a live group counts long or parallel commands instead of repeating them", 
   assert.equal(ofKind(long, "work")[0]?.summary, "Running a command");
   const two = buildTranscript(thread({ r1: "running" }, [user("r1"), command("r1", "ls", live), command("r1", "pwd", live)]));
   assert.equal(ofKind(two, "work")[0]?.summary, "Running 2 commands");
+  const tool = buildTranscript(thread({ r1: "running" }, [user("r1"), item("r1", "dynamic_tool", { toolName: "mcp__figma__use_figma", title: "Create the settings frame", input: {}, ...live })]));
+  assert.equal(ofKind(tool, "work")[0]?.summary, "Running a tool");
+});
+
+test("a failed tool carries its error text when T3 sent the output", () => {
+  const failed = { toolName: "loud_Write", input: {}, status: "failed" } as const;
+  const rows = buildTranscript(thread({ r1: "completed" }, [user("r1"), item("r1", "dynamic_tool", { ...failed, output: { error: "EACCES:\n permission denied" } }), item("r1", "dynamic_tool", { ...failed, outputOmitted: true })]));
+  const tools = ofKind(rows, "work").flatMap((w) => w.entries).filter((e) => e.kind === "tool");
+  assert.deepEqual(tools.map((e) => e.error), ["EACCES: permission denied", undefined]);
 });
 
 test("a finished turn folds its work and commentary above the final answer", () => {

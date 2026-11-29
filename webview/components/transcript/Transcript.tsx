@@ -1,6 +1,8 @@
 // The transcript: a virtualized list (only rows near the viewport are mounted; heights are measured and
 // remembered), pinned to the bottom while you're at the bottom, with "Load earlier turns" at the top
 // that keeps your place when older turns land. Rows a folded turn covers ("Worked for 4m") are skipped.
+// The list itself isn't a live region (virtualized rows mount and unmount as you scroll); one status line
+// beside it announces new replies and requests as they arrive.
 import { memo, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { TranscriptRow } from "../../../src/panel/protocol.ts";
 import { send } from "../../bridge.ts";
@@ -38,9 +40,42 @@ function rowAt(offsets: readonly number[], y: number): number {
   return lo;
 }
 
+/** What the status line says when `row` arrives at the tail, or null for rows it stays quiet about. */
+function announcement(row: TranscriptRow | undefined): string | null {
+  switch (row?.kind) {
+    case "assistant":
+      return "Assistant replied";
+    case "approval":
+      return row.status === "pending" ? `Approval needed: ${row.title}` : null;
+    case "question":
+      return row.status === "pending" ? `Question: ${row.questions[0]?.question ?? "from the agent"}` : null;
+    case "secret":
+      return row.status === "pending" ? `Key needed: ${row.title}` : null;
+    default:
+      return null;
+  }
+}
+
+/**
+ * The announcement for rows appended after `before`'s last row (the newest that has one), or null.
+ * Null too when `before`'s tail is gone: a first load or another thread, not new arrivals.
+ */
+export function tailAnnouncement(before: readonly string[], after: readonly string[], rows: ReadonlyMap<string, TranscriptRow>): string | null {
+  const tail = before.at(-1);
+  if (tail === undefined) return null;
+  const from = after.lastIndexOf(tail);
+  if (from === -1) return null;
+  for (let i = after.length - 1; i > from; i--) {
+    const id = after[i];
+    const text = id === undefined ? null : announcement(rows.get(id));
+    if (text !== null) return text;
+  }
+  return null;
+}
+
 /** A mounted row in a measured wrapper. */
 const MeasuredRow = memo(function MeasuredRow({ id, observer }: { id: string; observer: ResizeObserver }) {
-  const ref = useRef<HTMLDivElement>(null);
+  const ref = useRef<HTMLLIElement>(null);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -48,9 +83,9 @@ const MeasuredRow = memo(function MeasuredRow({ id, observer }: { id: string; ob
     return () => observer.unobserve(el);
   }, [observer]);
   return (
-    <div ref={ref} className="vrow" data-id={id}>
+    <li ref={ref} className="vrow" data-id={id}>
       <Row id={id} />
-    </div>
+    </li>
   );
 });
 
@@ -61,7 +96,7 @@ export function Transcript({ hasEarlier }: { hasEarlier: boolean }) {
   const ids = useMemo(() => visibleIds(order, rows, (turn) => toggles.get(turn.id) ?? turnOpenByDefault(turn)), [order, rows, toggles]);
 
   const scroller = useRef<HTMLDivElement>(null);
-  const list = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLUListElement>(null);
   // Measured row heights: the ref is what the observer reads and writes; the state copy drives renders.
   const heights = useRef(new Map<string, number>());
   const [measured, setMeasured] = useState<ReadonlyMap<string, number>>(heights.current);
@@ -122,6 +157,17 @@ export function Transcript({ hasEarlier }: { hasEarlier: boolean }) {
   const padTop = offsets[start] ?? 0;
   const padBottom = total - (offsets[end] ?? total);
 
+  // Announce rows that land at the tail. Written straight to the node: no render for a screen reader line.
+  const status = useRef<HTMLDivElement>(null);
+  const announcedOrder = useRef(order);
+  useLayoutEffect(() => {
+    const before = announcedOrder.current;
+    if (before === order) return;
+    announcedOrder.current = order;
+    const text = tailAnnouncement(before, order, rows);
+    if (text !== null && status.current) status.current.textContent = text;
+  }, [order, rows]);
+
   const lastOrder = useRef(order);
   useLayoutEffect(() => {
     const el = scroller.current;
@@ -149,28 +195,30 @@ export function Transcript({ hasEarlier }: { hasEarlier: boolean }) {
   };
 
   return (
-    <div
-      ref={scroller}
-      className="transcript virtual"
-      onScroll={(e) => {
-        const el = e.currentTarget;
-        atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < STICK_PX;
-        syncViewport();
-      }}
-    >
-      {hasEarlier ? (
-        <button type="button" className="earlier" disabled={loading} onClick={loadEarlier}>
-          {loading ? "Loading..." : "Load earlier turns"}
-        </button>
-      ) : null}
-      {/* A live log: screen readers announce rows as they're added (new rows, not edits to streaming ones). */}
-      <div ref={list} className="vlist" role="log" aria-live="polite" aria-relevant="additions" aria-label="Transcript">
-        <div style={{ height: padTop }} aria-hidden />
-        {windowIds.map((id) => (
-          <MeasuredRow key={id} id={id} observer={observer} />
-        ))}
-        <div style={{ height: padBottom }} aria-hidden />
+    <>
+      <div ref={status} className="sr-only" role="status" aria-live="polite" />
+      <div
+        ref={scroller}
+        className="transcript virtual"
+        onScroll={(e) => {
+          const el = e.currentTarget;
+          atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < STICK_PX;
+          syncViewport();
+        }}
+      >
+        {hasEarlier ? (
+          <button type="button" className="earlier" disabled={loading} onClick={loadEarlier}>
+            {loading ? "Loading..." : "Load earlier turns"}
+          </button>
+        ) : null}
+        <ul ref={list} className="vlist" aria-label="Transcript">
+          <li style={{ height: padTop }} aria-hidden />
+          {windowIds.map((id) => (
+            <MeasuredRow key={id} id={id} observer={observer} />
+          ))}
+          <li style={{ height: padBottom }} aria-hidden />
+        </ul>
       </div>
-    </div>
+    </>
   );
 }

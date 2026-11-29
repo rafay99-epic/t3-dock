@@ -5,6 +5,7 @@
    notices sit closer (6px) than messages and cards (10px). */
 .transcript.virtual { display: block; overflow-anchor: none; position: relative; }
 .transcript.virtual > .earlier { display: block; margin: 0 auto 8px; }
+.vlist { list-style: none; margin: 0; padding: 0; }
 .vrow { padding-bottom: 10px; display: flow-root; }
 .vrow:has(> .reasoning, > .work, > .turn, > .divider, > .notice-row) { padding-bottom: 6px; }
 .vrow > .msg.user, .vrow > .user-row { margin-left: auto; }
@@ -43,9 +44,10 @@ button.chip:hover { background: var(--hover); }
 .image-preview > img { flex: 1; min-height: 0; object-fit: contain; padding: 8px; width: 100%; }
 .muted { color: var(--muted); }
 
-/* Assistant text, with a small spinner after the last block while it streams. */
+/* Assistant text, with "Writing" and a spinner under the last block while it streams. */
 .msg.assistant { overflow-wrap: anywhere; }
-.streaming-cue { display: block; font-size: 12px; margin-top: 4px; color: var(--muted); }
+.streaming-cue { display: inline-flex; align-items: center; gap: 4px; margin-top: 2px; font-size: var(--fs-meta); color: var(--muted); }
+.streaming-cue .codicon { font-size: 12px; }
 
 /* Unknown items and rows that failed to render. */
 .msg.unknown { display: flex; align-items: center; gap: 6px; font-size: var(--fs-small); color: var(--muted); }
@@ -60,7 +62,8 @@ button.chip:hover { background: var(--hover); }
 .work.failed > .fold-line { color: var(--fg); }
 .work > .fold-line > .codicon:not(.chevron), .entry > .codicon { font-size: 13px; }
 .work .idle { color: var(--muted); }
-.work-summary { flex: 0 1 auto; }
+/* Up to two lines so the counts survive a narrow panel; the duration stays pinned right. */
+.fold-line > .work-summary { flex: 0 1 auto; white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
 .work-time { margin-left: auto; padding-left: 6px; color: var(--muted); font-size: var(--fs-meta); font-variant-numeric: tabular-nums; flex: none; }
 .entries { list-style: none; margin: 2px 0 0 6px; padding: 0 0 0 8px; border-left: 1px solid var(--border); }
 .entry { display: flex; align-items: center; gap: 6px; width: 100%; min-width: 0; padding: 1px 4px; border-radius: 3px; font-size: var(--fs-small); text-align: left; color: var(--fg); }
@@ -72,10 +75,13 @@ button.chip:hover { background: var(--hover); }
 .entry .added { color: var(--vscode-gitDecoration-addedResourceForeground, var(--success)); font-size: var(--fs-meta); flex: none; }
 .entry .removed { color: var(--vscode-gitDecoration-deletedResourceForeground, var(--failed)); font-size: var(--fs-meta); flex: none; }
 .entry .exit { color: var(--error-fg); font-size: var(--fs-meta); flex: none; }
+/* A failed tool's error: muted, under the entry text, two lines at most. */
+.entry-error { margin: 0 4px 2px 23px; color: var(--muted); font-size: var(--fs-meta); overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
 .command-body { margin: 2px 0 4px 22px; }
 /* Output: bordered for light themes, sized in whole lines, fading at the bottom while more is below. */
-.command-body pre { margin: 0 0 4px; padding: 6px 8px; border: 1px solid var(--vscode-widget-border, var(--border)); border-radius: 4px; background: var(--code-bg); font-size: var(--fs-meta); line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; max-height: calc(1.45em * 14 + 14px); overflow-y: auto; scrollbar-width: thin; }
-.command-body pre.more-below { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 14px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 14px), transparent); }
+.command-body pre { margin: 0 0 4px; padding: 6px 8px; border: 1px solid var(--vscode-widget-border, var(--border)); border-radius: 4px; background: var(--code-bg); font-size: var(--fs-meta); line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; max-height: calc(1.45em * 14 + 14px); overflow: auto; scrollbar-width: thin; }
+/* The fade covers one whole line plus the bottom padding, so no line is cut mid-glyph. */
+.command-body pre.more-below { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 1.45em - 6px), transparent calc(100% - 2px)); mask-image: linear-gradient(to bottom, #000 calc(100% - 1.45em - 6px), transparent calc(100% - 2px)); }
 .command-body .command-line { color: var(--fg); }
 .command-body .output { color: var(--muted); }
 .command-body .output-cut { font-style: italic; }
@@ -87,11 +93,11 @@ button.chip:hover { background: var(--hover); }
 .turn { display: flex; align-items: center; gap: 8px; min-height: 22px; font-size: var(--fs-small); color: var(--muted); font-variant-numeric: tabular-nums; border-top: 1px solid var(--border); padding-top: 4px; }
 .turn .fold-line .codicon:not(.chevron) { font-size: 12px; }
 .turn .status-done { color: var(--muted); }
+/* Duration, dot and file count sit tighter than the row's other parts. */
+.turn-sum { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
 .turn-files { white-space: nowrap; }
 .turn-diff { font-size: var(--fs-small); white-space: nowrap; }
 .turn-spacer { flex: 1; }
-.turn .turn-actions { display: inline-flex; gap: 2px; opacity: 0.55; }
-.turn:hover .turn-actions, .turn .turn-actions:focus-within { opacity: 1; }
 
 /* Dividers and notices */
 .divider { display: flex; align-items: center; gap: 6px; font-size: var(--fs-meta); color: var(--muted); }
@@ -120,8 +126,10 @@ button.chip:hover { background: var(--hover); }
 .card.resolved .card-title { color: var(--muted); }
 .card.resolved .card-detail { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
 .card-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-/* Disabled stays legible (no fade): disabled text on the secondary background. */
-.card-actions button:disabled, .card-actions button:disabled:hover { opacity: 1; cursor: default; background: var(--vscode-button-secondaryBackground); color: var(--vscode-disabledForeground); }
+/* Deny keeps to the far end of the row instead of wrapping alone under the approve options. */
+.card-actions .deny { margin-left: auto; }
+/* Disabled stays legible (no fade) but reads apart from secondary: no fill, a dashed edge. */
+.card-actions button:disabled, .card-actions button:disabled:hover { opacity: 1; cursor: default; background: transparent; border: 1px dashed var(--border); color: var(--vscode-disabledForeground); }
 .card-hint { font-size: var(--fs-meta); color: var(--muted); }
 .card-note { font-size: var(--fs-meta); color: var(--muted); }
 .card-status { font-size: var(--fs-small); color: var(--muted); display: flex; align-items: center; gap: 4px; }
@@ -131,6 +139,7 @@ button.chip:hover { background: var(--hover); }
 .field:focus { outline: 1px solid var(--focus); outline-offset: -1px; }
 .secret-form { display: flex; flex-direction: column; gap: 6px; }
 .secret-field { display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-small); }
+.secret-label { font-family: var(--vscode-editor-font-family, monospace); font-size: var(--fs-meta); }
 
 /* Questions: radios or checkboxes, a separator between questions. */
 .question { display: flex; flex-direction: column; gap: 4px; }
@@ -144,10 +153,16 @@ button.chip:hover { background: var(--hover); }
 .option.picked { background: var(--vscode-list-inactiveSelectionBackground, var(--hover)); border-color: var(--focus); color: var(--fg); }
 .option-mark { flex: none; font-size: 14px; margin-top: 2px; color: var(--muted); }
 .option.picked .option-mark { color: var(--focus); }
+/* Multi select: a drawn checkbox (codicons have no empty box), the check only when picked. */
+.option-mark.box { box-sizing: border-box; width: 14px; height: 14px; display: grid; place-items: center; border: 1px solid var(--vscode-checkbox-border, var(--muted)); border-radius: 3px; background: var(--vscode-checkbox-background, transparent); }
+.option-mark.box .codicon { font-size: 12px; }
+.option.picked .option-mark.box { border-color: var(--focus); }
 .option-key { flex: none; margin-left: auto; padding-left: 8px; font-size: var(--fs-meta); color: var(--muted); font-variant-numeric: tabular-nums; }
 .option-body { display: flex; flex-direction: column; min-width: 0; }
 .option-description { font-size: var(--fs-meta); color: var(--muted); }
-.question-answer { font-size: var(--fs-small); color: var(--muted); display: flex; gap: 4px; align-items: baseline; }
+/* The answer's check matches a picked option's. */
+.question-answer { font-size: var(--fs-small); color: var(--muted); display: flex; gap: 6px; align-items: center; }
+.question-answer .codicon { font-size: 14px; flex: none; color: var(--focus); }
 
 /* Plan steps */
 .plan-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-small); }

@@ -20,6 +20,7 @@ import type {
   TranscriptRow,
   WorkEntryView,
 } from "../../src/panel/protocol.ts";
+import { workSummary } from "../../src/model/transcript/work.ts";
 
 export type Theme = "dark" | "light" | "hc";
 
@@ -163,6 +164,7 @@ const header = (init: HeaderInit): ThreadHeaderView => ({
   interactionMode: "default",
   running: false,
   runStartedAt: null,
+  attention: null,
   breadcrumb: [],
   hasEarlier: false,
   pullRequest: null,
@@ -270,8 +272,13 @@ const cmd = (command: string, init: Partial<Extract<WorkEntryView, { kind: "comm
 const edit = (path: string, additions: number, deletions: number, status: WorkEntryView["status"] = "done"): WorkEntryView => ({ kind: "edit", id: id("edit"), path: `${ROOT}/${path}`, additions, deletions, status });
 const read = (paths: readonly string[], status: WorkEntryView["status"] = "done"): WorkEntryView => ({ kind: "read", id: id("read"), paths: paths.map((p) => `${ROOT}/${p}`), status });
 
-type WorkInit = Partial<Extract<TranscriptRow, { kind: "work" }>> & Pick<Extract<TranscriptRow, { kind: "work" }>, "summary" | "entries">;
-const work = (init: WorkInit): TranscriptRow => ({ kind: "work", id: id("work"), at: at(28), status: "done", durationMs: 48 * SEC, ...init });
+type WorkRow = Extract<TranscriptRow, { kind: "work" }>;
+type WorkInit = Partial<Omit<WorkRow, "kind" | "summary">> & Pick<WorkRow, "entries">;
+/** A work group; its one-line summary comes from the host's own wording (never hard-coded here). */
+const work = (init: WorkInit): TranscriptRow => ({ kind: "work", id: id("work"), at: at(28), status: "done", durationMs: 48 * SEC, ...init, summary: workSummary(init.entries) });
+
+/** A recorded row with its work summary recomputed, so the fixture follows the current wording. */
+const restage = (row: TranscriptRow): TranscriptRow => (row.kind === "work" ? { ...row, summary: workSummary(row.entries) } : row);
 
 const TEST_OUTPUT_FAIL = `> envpilot@1.14.0 test
 > vitest run apps/web/src/sync
@@ -323,14 +330,13 @@ const SYNC = header({ id: "t-sync", title: "Fix flaky env sync on reconnect", pu
 const RUNNING_ROWS: readonly TranscriptRow[] = [
   user("Move the Stripe webhook handlers to Convex actions. Keep the signature check and add replay tests.", { contexts: [{ kind: "skill", label: "convex-expert" }] }),
   { kind: "reasoning", id: id("reasoning"), at: at(14), text: "There are four handlers under apps/api/src/webhooks. Two of them write to the same invoice table.", durationMs: 9 * SEC, streaming: false },
-  work({ summary: "Read 4 files, searched 2 patterns", entries: [read(["apps/api/src/webhooks/stripe.ts", "apps/api/src/webhooks/invoice.ts"]), { kind: "search", id: id("search"), query: "stripe.webhooks.constructEvent", web: false, status: "done" }, read(["convex/billing.ts", "convex/schema.ts"])], durationMs: 31 * SEC }),
+  work({ entries: [read(["apps/api/src/webhooks/stripe.ts", "apps/api/src/webhooks/invoice.ts"]), { kind: "search", id: id("search"), query: "stripe.webhooks.constructEvent", web: false, status: "done" }, read(["convex/billing.ts", "convex/schema.ts"])], durationMs: 31 * SEC }),
   agents([
     card({ id: "a-explore", title: "Find every Stripe webhook handler", status: "done", agentType: "Explore", model: SONNET, line: "4 handlers in apps/api/src/webhooks, 2 share the invoice table", startedAt: ago(13 * MIN), completedAt: ago(12 * MIN) }),
     card({ id: "a-plan", title: "Plan the Convex action layout", status: "running", agentType: "Plan", line: "Comparing httpAction per event vs one router", startedAt: ago(4 * MIN), canStop: true }),
     card({ id: "a-codex", kind: "delegated", title: "Port invoice handlers to Convex", status: "running", model: CODEX, line: "Editing convex/billing.ts", startedAt: ago(6 * MIN), childThreadId: "c-codex" }),
   ]),
   work({
-    summary: "Running pnpm build",
     status: "running",
     durationMs: null,
     entries: [edit("convex/http.ts", 24, 3), edit("convex/billing.ts", 61, 0), cmd("pnpm build --filter=web", { status: "running", exitCode: null, durationMs: null, outputTail: LIVE_OUTPUT })],
@@ -474,8 +480,15 @@ const PLAN_STREAMING: TranscriptRow = { kind: "plan", id: id("plan"), at: at(1),
 // Scenarios
 
 const RECORDED_PATH = new URL("./fixtures/recorded-thread.json", import.meta.url);
-/** The real busy thread recorded by test/live/panel.cjs, plus the model catalog (the recording has none). */
-const RECORDED = [...(JSON.parse(readFileSync(RECORDED_PATH, "utf8")) as readonly HostToPanel[]), msg.models, msg.defaults];
+/**
+ * The real busy thread recorded by test/live/panel.cjs, with work summaries recomputed, plus the model
+ * catalog (the recording has none).
+ */
+const RECORDED: readonly HostToPanel[] = [
+  ...(JSON.parse(readFileSync(RECORDED_PATH, "utf8")) as readonly HostToPanel[]).map((m): HostToPanel => (m.type === "rows" ? { ...m, patch: { ...m.patch, upsert: m.patch.upsert.map(restage) } } : m)),
+  msg.models,
+  msg.defaults,
+];
 
 const base: readonly Scenario[] = [
   // Connection and folder states
@@ -623,10 +636,9 @@ const base: readonly Scenario[] = [
     shows: "A done work group (folded), a failed one (open, red) with a failing command expanded to its output.",
     look: "Failed styling, exit code badge, durations, output readability.",
     messages: open(SYNC, [
-      work({ summary: "Ran 3 commands, edited 2 files", entries: [cmd("pnpm install"), edit("apps/web/src/sync/socket.ts", 14, 6), edit("apps/web/src/sync/socket.test.ts", 48, 0)], durationMs: 1 * MIN + 12 * SEC }),
+      work({ entries: [cmd("pnpm install"), edit("apps/web/src/sync/socket.ts", 14, 6), edit("apps/web/src/sync/socket.test.ts", 48, 0)], durationMs: 1 * MIN + 12 * SEC }),
       assistant("Running the sync tests."),
       work({
-        summary: "Ran 2 commands",
         status: "failed",
         durationMs: 9 * SEC,
         entries: [cmd("pnpm lint --filter=web", { durationMs: 4100 }), cmd("pnpm vitest run apps/web/src/sync", { id: "cmd-fail", status: "failed", exitCode: 1, durationMs: 4300, outputTail: TEST_OUTPUT_FAIL })],
@@ -640,7 +652,6 @@ const base: readonly Scenario[] = [
     look: "Icon per kind, verb + main + dim columns, truncation of long paths, +/- colors.",
     messages: open(SYNC, [
       work({
-        summary: "Ran 2 commands, edited 3 files, read 4 files, searched 2 times",
         defaultOpen: true,
         durationMs: 3 * MIN + 4 * SEC,
         entries: [
@@ -667,14 +678,14 @@ const base: readonly Scenario[] = [
     look: "'Worked for', 'Stopped after', 'Failed after' wording; fork/side-chat icons; failed turn shows its steps.",
     messages: open(SYNC, [
       user("Fix the reconnect order."),
-      { kind: "work", id: "f-1", at: at(40), summary: "Ran 4 commands, edited 2 files", status: "done", entries: [cmd("pnpm test")], durationMs: 3 * MIN },
+      work({ id: "f-1", at: at(40), entries: [cmd("pnpm test")], durationMs: 3 * MIN }),
       { kind: "assistant", id: "f-2", at: at(39), markdown: "Fixed; the token refreshes before the resubscribe now.", streaming: false },
       { kind: "turn", id: id("turn"), at: at(39), runId: "run-1", durationMs: 4 * MIN + 12 * SEC, filesChanged: 3, interrupted: false, diffable: true, foldedIds: ["f-1", "f-2"] },
       user("Also add a docs note."),
-      work({ summary: "Edited 1 file", entries: [edit("docs/sync.md", 12, 1, "done")], durationMs: 20 * SEC }),
+      work({ entries: [edit("docs/sync.md", 12, 1, "done")], durationMs: 20 * SEC }),
       { kind: "turn", id: id("turn"), at: at(30), runId: "run-2", durationMs: 31 * SEC, filesChanged: 1, interrupted: true },
       user("Run the e2e suite against staging."),
-      { kind: "work", id: "f-3", at: at(20), summary: "Ran 1 command", status: "failed", entries: [cmd("pnpm e2e --env staging", { status: "failed", exitCode: 1, outputTail: "Error: STAGING_BASE_URL is not set" })], durationMs: 6 * SEC },
+      work({ id: "f-3", at: at(20), status: "failed", entries: [cmd("pnpm e2e --env staging", { status: "failed", exitCode: 1, outputTail: "Error: STAGING_BASE_URL is not set" })], durationMs: 6 * SEC }),
       { kind: "notice", id: "f-4", at: at(20), tone: "error", text: "Provider error: the run ended without a final message." },
       { kind: "turn", id: id("turn"), at: at(20), runId: "run-3", durationMs: 7 * SEC, filesChanged: 0, interrupted: false, failed: true, foldedIds: ["f-3", "f-4"] },
     ]),
@@ -685,7 +696,7 @@ const base: readonly Scenario[] = [
     name: "cards-approval-pending",
     shows: "Approval cards pending: one with four options and a command detail, one with default Allow/Deny.",
     look: "Shield title, detail block, button hierarchy (primary vs secondary), wrapping of four buttons.",
-    messages: open(header({ id: "t-rotate", title: "Rotate the leaked Stripe key in staging", running: true, runStartedAt: ago(3 * MIN) }), [user("Rotate the Stripe key that leaked in the staging logs."), CARD_ROWS.approvalPending, CARD_ROWS.approvalDefault]),
+    messages: open(header({ id: "t-rotate", title: "Rotate the leaked Stripe key in staging", running: true, runStartedAt: ago(3 * MIN), attention: "approval" }), [user("Rotate the Stripe key that leaked in the staging logs."), CARD_ROWS.approvalPending, CARD_ROWS.approvalDefault]),
   },
   {
     name: "cards-approval-resolved",
@@ -697,13 +708,13 @@ const base: readonly Scenario[] = [
     name: "cards-question-single",
     shows: "A pending single-select question with option descriptions.",
     look: "Number keys, option label vs description, disabled Answer until picked.",
-    messages: open(header({ id: "t-pricing", title: "Pick a layout for the new pricing page", running: true, runStartedAt: ago(6 * MIN) }), [user("Redesign the pricing page."), QUESTION_SINGLE]),
+    messages: open(header({ id: "t-pricing", title: "Pick a layout for the new pricing page", running: true, runStartedAt: ago(6 * MIN), attention: "question" }), [user("Redesign the pricing page."), QUESTION_SINGLE]),
   },
   {
     name: "cards-question-multi",
     shows: "Two questions: multi-select with two options picked, and one answered with a typed custom answer.",
     look: "Picked state, custom answer field, Answer enabled.",
-    messages: open(header({ id: "t-rotate", title: "Rotate the leaked Stripe key in staging", running: true, runStartedAt: ago(3 * MIN) }), [QUESTION_MULTI]),
+    messages: open(header({ id: "t-rotate", title: "Rotate the leaked Stripe key in staging", running: true, runStartedAt: ago(3 * MIN), attention: "question" }), [QUESTION_MULTI]),
     actions: [{ click: ".option", text: "staging" }, { click: ".option", text: "preview" }, { fill: ".question-card .field", value: "#eng-security and @oncall" }],
   },
   {
@@ -716,7 +727,7 @@ const base: readonly Scenario[] = [
     name: "cards-secret",
     shows: "Secret request pending (markdown reason, link, two fields) plus saved and closed ones.",
     look: "Masked vs plain field, link host, Save disabled until filled, resolved states.",
-    messages: open(header({ id: "t-sentry", title: "Connect Sentry to the API worker", running: true, runStartedAt: ago(9 * MIN) }), [SECRET_ANSWERED, SECRET_ENDED, user("Wire Sentry into the API worker."), SECRET_PENDING]),
+    messages: open(header({ id: "t-sentry", title: "Connect Sentry to the API worker", running: true, runStartedAt: ago(9 * MIN), attention: "key needed" }), [SECRET_ANSWERED, SECRET_ENDED, user("Wire Sentry into the API worker."), SECRET_PENDING]),
     actions: [{ fill: ".secret-field input", value: "https://3f9a1c@o4508.ingest.sentry.io/4508123" }],
   },
   {
@@ -960,7 +971,7 @@ const base: readonly Scenario[] = [
       header({ id: "c-codex", title: "Port invoice handlers to Convex", model: CODEX, breadcrumb: [{ id: "t-billing", title: "Migrate billing webhooks to Convex actions" }], running: true, runStartedAt: ago(6 * MIN) }),
       [
         user("Port invoice.paid and invoice.payment_failed from apps/api/src/webhooks/invoice.ts to internal mutations in convex/billing.ts. Keep behavior identical."),
-        work({ summary: "Read 2 files, edited 1 file", status: "running", durationMs: null, entries: [read(["apps/api/src/webhooks/invoice.ts", "convex/billing.ts"]), edit("convex/billing.ts", 61, 0, "running")] }),
+        work({ status: "running", durationMs: null, entries: [read(["apps/api/src/webhooks/invoice.ts", "convex/billing.ts"]), edit("convex/billing.ts", 61, 0, "running")] }),
       ],
     ),
     replies: [familyReply("c-codex", FAMILY.map((m) => ({ ...m, current: m.id === "c-codex" })))],
@@ -971,7 +982,7 @@ const base: readonly Scenario[] = [
     look: "Read-only note in place of the composer; disabled model chip; breadcrumb.",
     messages: open(header({ id: "c-explore", title: "Find every Stripe webhook handler", model: SONNET, readOnly: true, breadcrumb: [{ id: "t-billing", title: "Migrate billing webhooks to Convex actions" }] }), [
       user("Find every Stripe webhook handler in apps/api and list which tables each one writes."),
-      work({ summary: "Searched 3 patterns, read 4 files", entries: [{ kind: "search", id: id("search"), query: "constructEvent", web: false, status: "done" }, read(["apps/api/src/webhooks/stripe.ts", "apps/api/src/webhooks/invoice.ts", "apps/api/src/webhooks/subscription.ts", "apps/api/src/webhooks/customer.ts"])] }),
+      work({ entries: [{ kind: "search", id: id("search"), query: "constructEvent", web: false, status: "done" }, read(["apps/api/src/webhooks/stripe.ts", "apps/api/src/webhooks/invoice.ts", "apps/api/src/webhooks/subscription.ts", "apps/api/src/webhooks/customer.ts"])] }),
       assistant("Four handlers:\n\n| Handler | Writes |\n| --- | --- |\n| `stripe.ts` | `stripeEvents` |\n| `invoice.ts` | `invoices`, `orgs.billingStatus` |\n| `subscription.ts` | `subscriptions`, `orgs.plan` |\n| `customer.ts` | `orgs.stripeCustomerId` |"),
     ]),
   },

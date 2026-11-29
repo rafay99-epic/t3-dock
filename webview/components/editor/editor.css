@@ -8,20 +8,27 @@
 .pr-chip.checks-passing .checks { color: var(--success); }
 .pr-chip.checks-failing .checks { color: var(--failed); }
 .pr-chip.checks-running .checks { color: var(--attention); }
+.pr-chip.checks-running .checks .codicon { font-size: 10px; }
+/* Rows: a fixed checks slot, filled or not, so PR numbers line up. */
+.row .pr-chip .checks { width: 16px; justify-content: center; margin-left: 0; }
 
-/* Header: the chip is a borderless button that opens the menu; a narrow header (.bar is a size
-   container) keeps only the icons and number. */
-.pr { position: relative; flex: none; }
+/* Header: the chip is a borderless button that opens the menu; as the header (.bar, a size container)
+   narrows, the checks word goes first, then the state word, leaving icons and number. */
+.pr { flex: none; }
 button.pr-chip { padding: 2px 4px; border-radius: 4px; }
 button.pr-chip:hover { background: var(--vscode-toolbar-hoverBackground); color: var(--fg); }
+@container (max-width: 460px) {
+  .pr-chip .checks .pr-word { display: none; }
+}
 @container (max-width: 360px) {
   .pr-chip .pr-word { display: none; }
 }
 
+/* Anchored to the header bar, under the chip, at the bar's right padding. */
 .pr-menu {
   position: absolute;
-  top: calc(100% + 4px);
-  right: 0;
+  top: calc(100% + 2px);
+  right: 8px;
   z-index: 20;
   min-width: 200px;
   display: flex;

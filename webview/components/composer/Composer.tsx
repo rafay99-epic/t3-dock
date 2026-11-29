@@ -83,7 +83,7 @@ function RunActions({ running, draft, onSubmit }: { running: boolean; draft: Dra
   return (
     <>
       {running && draft.hasContent ? (
-        <button type="button" className="composer-toggle" title={`Queue after this run (${MOD}Enter)`} aria-label="Queue" disabled={!canSend} onClick={() => onSubmit("queue")}>
+        <button type="button" className="composer-toggle queue" title={`Queue after this run (${MOD}Enter)`} aria-label="Queue" disabled={!canSend} onClick={() => onSubmit("queue")}>
           <i className="codicon codicon-clock" aria-hidden />
           <span className="label">Queue</span>
         </button>

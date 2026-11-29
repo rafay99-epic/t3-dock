@@ -21,7 +21,7 @@
 .agent-providers .provider-icon, .agent-provider .provider-icon { width: 16px; height: 16px; font-size: 16px; color: var(--muted); }
 
 /* A card with a child thread: the open button's ::before covers the whole card, so the chevron is part
-   of the target, while Stop sits above it. */
+   of the target, while Stop or Review sits above it. Cards without a child keep a blank chevron slot. */
 .agent-card { position: relative; display: flex; align-items: flex-start; border: 1px solid var(--vscode-contrastBorder, var(--border)); border-radius: var(--radius); }
 .agent-card[data-status="running"] { border-color: color-mix(in srgb, var(--running) 45%, var(--border)); }
 .agent-card[data-status="waiting"] { border-color: color-mix(in srgb, var(--attention) 55%, var(--border)); }
@@ -39,8 +39,8 @@ button.agent-open::before { content: ""; position: absolute; inset: 0; border-ra
 .agent-findings { margin-left: auto; color: var(--fg); flex: none; font-variant-numeric: tabular-nums; }
 .agent-line { color: var(--muted); font-size: var(--fs-small); overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
 [data-status="failed"] .agent-line { color: var(--error-fg); }
-.agent-go { color: var(--muted); align-self: center; margin-right: 6px; }
-.agent-stop { position: relative; align-self: center; height: 22px; padding: 0 8px; margin-right: 6px; font-size: var(--fs-meta); }
+.agent-go { flex: none; color: var(--muted); align-self: center; margin-right: 6px; }
+.agent-action { position: relative; align-self: center; height: 22px; padding: 0 8px; margin-right: 6px; font-size: var(--fs-meta); }
 
 /* Header button: `button.icon` would fix the width and wrap the count under the icon. */
 button.icon.agents-button { width: auto; min-width: 22px; padding: 0 4px; display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
@@ -62,44 +62,47 @@ button.icon.agents-button.live { color: var(--running); }
 .family-row:active:not(:disabled) { background: var(--vscode-list-inactiveSelectionBackground); }
 .family-row:focus-visible { outline: 2px solid var(--focus); outline-offset: -1px; }
 .family-row:disabled { cursor: default; }
-.family-row.current { background: var(--active); color: var(--active-fg); }
+/* Current row: inactive selection colors, so status icons (the blue spinner) keep their contrast. */
+.family-row.current { background: var(--vscode-list-inactiveSelectionBackground); color: var(--vscode-list-inactiveSelectionForeground, var(--fg)); }
 .family-row > .codicon { flex: none; }
 .family-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .family-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .family-meta { color: var(--muted); font-size: var(--fs-meta); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.family-row.current .family-meta { color: inherit; opacity: 0.8; }
-.family-row.current .agent-status { color: inherit; }
 .family-time { color: var(--muted); font-size: var(--fs-meta); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .family-note { margin: 0; padding: 12px; color: var(--muted); }
-.family-actions { flex: none; display: flex; flex-direction: column; padding: 6px 4px 8px; border-top: 1px solid var(--border); }
-.family-action { display: flex; align-items: center; gap: 8px; padding: 4px 8px; border-radius: 4px; text-align: left; }
-.family-action:hover { background: var(--hover); }
-.family-action .codicon { color: var(--muted); }
+.family-actions { flex: none; display: flex; flex-wrap: wrap; gap: 6px; padding: 6px 8px; border-top: 1px solid var(--border); }
+.family-action { display: inline-flex; align-items: center; gap: 6px; }
 
 /* Hand-off form */
-.handoff { display: flex; flex-direction: column; gap: 8px; padding: 4px 8px; }
+.handoff { flex: 1 1 100%; display: flex; flex-direction: column; gap: 8px; padding: 2px 0; }
 .handoff-field { display: flex; flex-direction: column; gap: 3px; font-size: var(--fs-small); color: var(--muted); }
 .handoff-task, .handoff-model {
   width: 100%;
   font: inherit;
   font-size: var(--vscode-font-size);
-  font-weight: normal;
+  font-weight: 400;
   border-radius: 2px;
-  padding: 4px 6px;
 }
-.handoff-task { resize: vertical; min-height: 54px; color: var(--input-fg); background: var(--input-bg); border: 1px solid var(--input-border); }
+.handoff-task { resize: vertical; min-height: 54px; padding: 4px 6px; color: var(--input-fg); background: var(--input-bg); border: 1px solid var(--input-border); }
+/* Model select: native arrow hidden, a 12px codicon chevron drawn over the right padding. */
+.handoff-select { position: relative; display: flex; align-items: center; color: var(--muted); }
+.handoff-select > .codicon { position: absolute; right: 6px; font-size: 12px; pointer-events: none; }
+.handoff-select:hover { color: var(--fg); }
 .handoff-model {
+  appearance: none;
+  height: 26px;
+  padding: 0 22px 0 6px;
   color: var(--vscode-dropdown-foreground, var(--fg));
   background: var(--vscode-dropdown-background, var(--input-bg));
-  border: 1px solid var(--vscode-dropdown-border, var(--border));
+  border: 1px solid var(--vscode-dropdown-border, var(--input-border, var(--border)));
 }
+.handoff-model option { font-weight: 400; }
 .handoff-task:focus, .handoff-model:focus { outline: 1px solid var(--focus); outline-offset: -1px; }
 .handoff-buttons { display: flex; justify-content: flex-start; align-items: center; gap: 8px; }
-.handoff button.primary:disabled { opacity: 0.5; cursor: default; }
 
 /* Turn actions: visible at rest, full strength on hover or keyboard focus. */
 .turn-actions { display: inline-flex; gap: 2px; }
-.turn-actions button.icon { opacity: 0.55; }
+.turn-actions button.icon { opacity: 0.75; }
 .turn-actions:hover button.icon, .turn-actions:focus-within button.icon { opacity: 1; }
 
 /* Several models */
@@ -109,19 +112,14 @@ button.icon.agents-button.live { color: var(--running); }
 .several-provider { width: 100%; font-size: var(--fs-meta); color: var(--muted); }
 .several-option { display: inline-flex; align-items: center; gap: 4px; }
 
-/* High contrast: status borders, hover and the current row use the theme's contrast borders. */
-body.vscode-high-contrast .agent-card[data-status="running"],
-body.vscode-high-contrast .agent-card[data-status="waiting"],
-body.vscode-high-contrast .agent-card[data-status="failed"] { border-color: var(--vscode-contrastActiveBorder, var(--border)); }
+/* High contrast: hover uses the theme's contrast border. Card status borders, family row hover and the
+   current row live in panel.css's high contrast block. */
 body.vscode-high-contrast .agents-head:hover,
-body.vscode-high-contrast .agent-card:has(> button.agent-open:hover),
-body.vscode-high-contrast .family-row:hover:not(:disabled),
-body.vscode-high-contrast .family-action:hover { outline: 1px dashed var(--vscode-contrastActiveBorder, transparent); outline-offset: -1px; }
-body.vscode-high-contrast .family-row.current { outline: 1px solid var(--vscode-contrastActiveBorder, transparent); outline-offset: -1px; }
+body.vscode-high-contrast .agent-card:has(> button.agent-open:hover) { outline: 1px dashed var(--vscode-contrastActiveBorder, transparent); outline-offset: -1px; }
 
 /* Motion */
 @media (prefers-reduced-motion: no-preference) {
-  .agents-head, .agent-card, .family-row, .family-action { transition: background-color 80ms linear, color 80ms linear; }
+  .agents-head, .agent-card, .family-row { transition: background-color 80ms linear, color 80ms linear; }
   .turn-actions button.icon { transition: opacity 80ms linear, background-color 80ms linear, color 80ms linear; }
   .family-overlay { animation: family-overlay-in 120ms ease-out; }
 }
