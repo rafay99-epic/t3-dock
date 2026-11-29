@@ -1,7 +1,7 @@
 // One thread's timeline, derived exactly the way T3 web derives it (ChatView + ThreadTimeline):
 // projection -> deriveTimelineEntriesFromVisibleTurnItems -> deriveMessagesTimelineRows.
 // Only the glue lives here; every rule (grouping, folds, labels) is T3's vendored code.
-import { useMemo, useRef } from "react";
+import { useMemo, useState } from "react";
 import type { OrchestrationV2ThreadProjection, RunAttemptId, RunId, RuntimeRequestId } from "@t3tools/contracts";
 import {
   deriveRunlessWorkStartedAt,
@@ -16,7 +16,9 @@ import {
   deriveTimelineEntriesFromVisibleTurnItemsWithState,
   type PendingApproval,
   type PendingUserInput,
+  type TimelineEntriesInput,
   type TimelineEntriesProjection,
+  type TimelineEntry,
 } from "~/session-logic";
 import {
   deriveMessagesTimelineRowsWithState,
@@ -41,6 +43,35 @@ export interface ThreadTimeline {
   readonly pendingApprovals: ReadonlyMap<RuntimeRequestId, PendingApproval>;
   readonly pendingUserInputs: ReadonlyArray<PendingUserInput>;
   readonly historyCursor: string | null;
+}
+
+/**
+ * The previous derivation per thread, which T3's WithState functions reuse for the next one.
+ * A memo cache: it only changes what a derivation costs, never its result.
+ */
+class TimelineCache {
+  private threadId: string | null = null;
+  private lastEntries: TimelineEntriesProjection | null = null;
+  private lastRows: { input: MessagesTimelineRowsInput; rows: MessagesTimelineRow[] } | null = null;
+
+  private forThread(threadId: string): void {
+    if (this.threadId === threadId) return;
+    this.threadId = threadId;
+    this.lastEntries = null;
+    this.lastRows = null;
+  }
+
+  entries(threadId: string, input: TimelineEntriesInput): TimelineEntry[] {
+    this.forThread(threadId);
+    this.lastEntries = deriveTimelineEntriesFromVisibleTurnItemsWithState(input, this.lastEntries);
+    return this.lastEntries.entries;
+  }
+
+  rows(threadId: string, input: MessagesTimelineRowsInput): MessagesTimelineRow[] {
+    this.forThread(threadId);
+    this.lastRows = deriveMessagesTimelineRowsWithState(input, this.lastRows);
+    return this.lastRows.rows;
+  }
 }
 
 export function useThreadTimeline(threadId: string, expansion: TimelineExpansion): ThreadTimeline | null {
@@ -69,31 +100,19 @@ export function useThreadTimeline(threadId: string, expansion: TimelineExpansion
 
   // Incremental like T3's useIncrementalTimelineEntries/Rows: reuse the previous projection so a
   // streamed text delta patches its rows instead of deriving the whole list again.
-  const entriesRef = useRef<TimelineEntriesProjection | null>(null);
-  const rowsRef = useRef<{ input: MessagesTimelineRowsInput; rows: MessagesTimelineRow[] } | null>(null);
-  const lastThread = useRef(threadId);
-  if (lastThread.current !== threadId) {
-    lastThread.current = threadId;
-    entriesRef.current = null;
-    rowsRef.current = null;
-  }
+  const [cache] = useState(() => new TimelineCache());
 
   return useMemo(() => {
     if (projection === null || status === null) return null;
-    const entries = deriveTimelineEntriesFromVisibleTurnItemsWithState(
-      {
-        visibleTurnItems: projection.visibleTurnItems,
-        optimisticMessages: [],
-        attempts: projection.attempts,
-        nodes: projection.nodes,
-        plans: projection.plans,
-      },
-      entriesRef.current,
-    );
-    entriesRef.current = entries;
-    const rows = deriveMessagesTimelineRowsWithState(
-      {
-        timelineEntries: entries.entries,
+    const entries = cache.entries(threadId, {
+      visibleTurnItems: projection.visibleTurnItems,
+      optimisticMessages: [],
+      attempts: projection.attempts,
+      nodes: projection.nodes,
+      plans: projection.plans,
+    });
+    const rows = cache.rows(threadId, {
+        timelineEntries: entries,
         pendingApprovalRequestIds: new Set(status.pendingApprovals.keys()),
         latestRun: status.activityRun,
         runningRunId: status.runtime?.activeRunId ?? null,
@@ -105,13 +124,10 @@ export function useThreadTimeline(threadId: string, expansion: TimelineExpansion
         activeTurnStartedAt: status.activeTurnStartedAt,
         turnDiffSummaries: status.turnDiffSummaries,
         supportsConversationRollback: true,
-      },
-      rowsRef.current,
-    );
-    rowsRef.current = rows;
+    });
     return {
       projection,
-      rows: rows.rows,
+      rows,
       isWorking: status.isWorking,
       activeTurnStartedAt: status.activeTurnStartedAt,
       activeRunId: status.runtime?.activeRunId ?? null,
@@ -119,5 +135,5 @@ export function useThreadTimeline(threadId: string, expansion: TimelineExpansion
       pendingUserInputs: status.pendingUserInputs,
       historyCursor: stream?.historyCursor ?? null,
     };
-  }, [projection, status, expansion, stream?.historyCursor]);
+  }, [cache, threadId, projection, status, expansion, stream?.historyCursor]);
 }

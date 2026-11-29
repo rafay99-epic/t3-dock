@@ -1,16 +1,18 @@
-// Message rows. Ported from T3 web: TimelineUserMessageRow.tsx, TimelineAssistantRows.tsx.
-import { RowStub } from "./stub.tsx";
+// Message rows. Ported from T3 web: TimelineUserMessageRow.tsx, TimelineAssistantRows.tsx; the ports
+// live in ../messages.
+import { AssistantMessage, AssistantMeta, SentMessage } from "../messages/AssistantMessage.tsx";
+import { UserMessageRow as UserMessage } from "../messages/UserMessage.tsx";
 import type { RowOf } from "./types.ts";
 
 export function UserMessageRow({ row }: { row: RowOf<"message"> }) {
-  return <RowStub kind="user" text={row.message.text.slice(0, 120)} />;
+  return <UserMessage row={row} />;
 }
 export function AssistantMessageRow({ row }: { row: RowOf<"message"> }) {
-  return <RowStub kind="assistant" text={row.message.text.slice(0, 120)} />;
+  return <AssistantMessage row={row} />;
 }
 export function AssistantMetaRow({ row }: { row: RowOf<"assistant-meta"> }) {
-  return <RowStub kind="assistant-meta" text={row.id} />;
+  return <AssistantMeta row={row} />;
 }
 export function SentMessageRow({ row }: { row: RowOf<"sent-message"> }) {
-  return <RowStub kind="sent-message" text={row.text} />;
+  return <SentMessage row={row} />;
 }

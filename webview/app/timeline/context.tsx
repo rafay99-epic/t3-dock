@@ -24,9 +24,10 @@ export interface TimelineShared {
   /** Opens a child thread (subagent, delegated, side chat) in the side pane. */
   readonly onOpenThread: (threadId: string) => void;
   readonly onOpenFile: (path: string, line?: number) => void;
+  /** Opens a turn's changes in the editor's native diff views (one file, or all of them). */
+  readonly onOpenTurnDiff: (runId: RunId, filePath?: string) => void;
+  /** Shows images the agent opened full size (message attachments use their own overlay). */
   readonly onImageExpand: (images: ReadonlyArray<TimelineImage>, index: number) => void;
-  /** Display URL for a chat attachment id, once resolved through assets.createUrl. */
-  readonly attachmentUrl: (attachmentId: string) => string | undefined;
 }
 
 export const TimelineContext = createContext<TimelineShared | null>(null);

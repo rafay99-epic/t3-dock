@@ -4,6 +4,7 @@ import { onHost, toHost } from "./host.ts";
 import { Sidebar } from "./sidebar/Sidebar.tsx";
 import { t3, t3Store, useT3 } from "./t3/client.ts";
 import { ThreadPane } from "./ThreadPane.tsx";
+import { DraftComposer } from "./composer/index.ts";
 
 /** The project a new thread starts in: the active thread's, else the first folder open in the editor. */
 function defaultDraftProject(): string | null {
@@ -19,6 +20,7 @@ export function App() {
   const connection = useT3((s) => s.connection);
   const activeThreadId = useT3((s) => s.activeThreadId);
   const sideThreadId = useT3((s) => s.sideThreadId);
+  const draft = useT3((s) => s.draft);
 
   useEffect(() => {
     const off = onHost((m) => {
@@ -60,8 +62,10 @@ export function App() {
   return (
     <div className="flex h-full min-h-0">
       <Sidebar />
-      {activeThreadId ? (
-        <ThreadPane threadId={activeThreadId} />
+      {draft ? (
+        <DraftComposer projectId={draft.projectId} />
+      ) : activeThreadId ? (
+        <ThreadPane key={activeThreadId} threadId={activeThreadId} />
       ) : (
         <div className="flex flex-1 items-center justify-center text-muted-foreground text-sm">
           {connection.kind === "offline" ? connection.message : "Pick a thread"}
@@ -69,7 +73,7 @@ export function App() {
       )}
       {sideThreadId ? (
         <div className="flex w-[44%] min-w-[360px] border-border border-l">
-          <ThreadPane threadId={sideThreadId} onClose={() => t3Store.setState({ sideThreadId: null })} />
+          <ThreadPane key={sideThreadId} threadId={sideThreadId} onClose={() => t3Store.setState({ sideThreadId: null })} />
         </div>
       ) : null}
     </div>

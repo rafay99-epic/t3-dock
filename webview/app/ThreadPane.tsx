@@ -1,11 +1,15 @@
 // One thread: header, timeline and composer. Used for the main thread and for the side pane.
+// Keyed by thread id where it's rendered, so expansion and overlay state start fresh per thread.
 import { useEffect, useMemo, useState } from "react";
-import type { ProviderApprovalDecision, RunAttemptId, RunId, RuntimeRequestId } from "@t3tools/contracts";
+import type { OrchestrationV2ThreadProjection, ProviderApprovalDecision, RunAttemptId, RunId, RuntimeRequestId } from "@t3tools/contracts";
+import { deriveThreadCheckpointSummaries } from "@t3tools/client-runtime/state/thread-checkpoints";
 import { CommandId, RuntimeRequestId as RuntimeRequestIdSchema, ThreadId } from "@t3tools/contracts";
 import { toHost } from "./host.ts";
 import { BackgroundWork } from "./thread/BackgroundWork.tsx";
+import { Composer } from "./composer/index.ts";
 import { t3, t3Store, useT3 } from "./t3/client.ts";
-import { TimelineContext, type TimelineShared } from "./timeline/context.tsx";
+import { TimelineContext, type TimelineImage, type TimelineShared } from "./timeline/context.tsx";
+import { ImageOverlay } from "./thread/ImageOverlay.tsx";
 import { Timeline } from "./timeline/Timeline.tsx";
 import { useThreadTimeline, type TimelineExpansion } from "./timeline/useThreadTimeline.ts";
 
@@ -15,13 +19,24 @@ function toggled<T>(set: ReadonlySet<T>, value: T): ReadonlySet<T> {
   return next;
 }
 
+/** Fetches one turn's patch from T3 (getTurnDiff) and hands it to the editor's diff views. */
+async function openTurnDiff(projection: OrchestrationV2ThreadProjection, runId: RunId, workspaceRoot: string | null, filePath?: string): Promise<void> {
+  const turn = deriveThreadCheckpointSummaries(projection).find((summary) => summary.runId === runId)?.checkpointTurnCount;
+  if (turn === undefined || turn === null || turn < 1) return;
+  const result = await t3.call((rpc) =>
+    rpc["orchestration.getTurnDiff"]({ threadId: ThreadId.make(projection.thread.id), fromTurnCount: turn - 1, toTurnCount: turn }),
+  );
+  const patch = [result.diff, ...(result.repositories ?? []).map((r) => r.diff)].filter(Boolean).join("\n");
+  toHost({ type: "openDiff", title: `T3: ${projection.thread.title}`, patch, workspaceRoot, ...(filePath === undefined ? {} : { filePath }) });
+}
+
 const EMPTY_EXPANSION: TimelineExpansion = { runIds: new Set(), attemptIds: new Set(), workGroupIds: new Set() };
 
 export function ThreadPane({ threadId, onClose }: { threadId: string; onClose?: () => void }) {
   useEffect(() => t3.retainThread(threadId), [threadId]);
   const [expansion, setExpansion] = useState<TimelineExpansion>(EMPTY_EXPANSION);
   const [responding, setResponding] = useState<ReadonlySet<RuntimeRequestId>>(new Set());
-  useEffect(() => setExpansion(EMPTY_EXPANSION), [threadId]);
+  const [expanded, setExpanded] = useState<{ images: ReadonlyArray<TimelineImage>; index: number } | null>(null);
 
   const shellThread = useT3((s) => s.shell.threads.get(threadId));
   const project = useT3((s) => (shellThread ? s.shell.projects.get(shellThread.projectId) : undefined));
@@ -61,8 +76,8 @@ export function ThreadPane({ threadId, onClose }: { threadId: string; onClose?: 
       onToggleAttemptFold: (attemptId: RunAttemptId) => setExpansion((e) => ({ ...e, attemptIds: toggled(e.attemptIds, attemptId) })),
       onOpenThread: (childId: string) => t3Store.setState({ sideThreadId: childId }),
       onOpenFile: (path: string, line?: number) => toHost({ type: "openFile", path, ...(line === undefined ? {} : { line }) }),
-      onImageExpand: () => {},
-      attachmentUrl: () => undefined,
+      onOpenTurnDiff: (runId: RunId, filePath?: string) => void openTurnDiff(timeline.projection, runId, shellThread?.worktreePath ?? project?.workspaceRoot ?? null, filePath),
+      onImageExpand: (images, index) => setExpanded({ images, index }),
     };
   }, [timeline, threadId, shellThread?.worktreePath, project?.workspaceRoot, responding]);
 
@@ -84,6 +99,8 @@ export function ThreadPane({ threadId, onClose }: { threadId: string; onClose?: 
         <TimelineContext value={shared}>
           <Timeline rows={timeline.rows} hasEarlier={timeline.historyCursor !== null} onLoadEarlier={() => t3.loadOlder(threadId)} />
           <BackgroundWork projection={timeline.projection} onOpenThread={shared.onOpenThread} onStop={() => t3.stopThread(threadId)} />
+          <Composer threadId={threadId} timeline={timeline} />
+          {expanded ? <ImageOverlay images={expanded.images} index={expanded.index} onClose={() => setExpanded(null)} /> : null}
         </TimelineContext>
       ) : (
         <div className="flex flex-1 items-center justify-center text-muted-foreground text-sm">Loading thread...</div>
