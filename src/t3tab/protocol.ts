@@ -23,6 +23,8 @@ export type TabWebviewMessage =
   /** T3 refused the token; the host forgets it and asks to pair again. */
   | { readonly type: "authRejected" }
   | { readonly type: "connect" }
+  /** An uncaught error in the tab, for the T3 Dock output log. */
+  | { readonly type: "error"; readonly message: string }
   /** The thread the tab shows, for the status bar timer and notification suppression. */
   | { readonly type: "focusThread"; readonly threadId: string | null }
   | { readonly type: "openFile"; readonly path: string; readonly line?: number }

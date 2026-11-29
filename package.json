@@ -2,7 +2,7 @@
   "name": "t3-dock",
   "displayName": "T3 Dock",
   "description": "A native editor client for your T3 Code server: threads, chat, approvals and diffs inside VS Code and Cursor.",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "publisher": "rafay99",
   "license": "UNLICENSED",
   "private": true,

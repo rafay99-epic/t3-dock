@@ -6,6 +6,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
+import { tabContentSecurityPolicy } from "../../src/t3tab/csp.ts";
 
 const root = path.resolve(import.meta.dirname, "../..");
 const [threadId = null, out = path.join(tmpdir(), "t3dock-preview.html")] = process.argv.slice(2);
@@ -19,14 +20,16 @@ const js = readFileSync(path.join(bundle, "t3.js"), "utf8").replace(/<\/script/g
 const css = readFileSync(path.join(bundle, "t3.css"), "utf8").replace(/\b[0-9.]+[dsl]?vh\b/g, "900px") + "html,body,#root{height:900px}";
 writeFileSync(
   out,
-  `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>T3 Dock preview</title><style>${css}</style></head>
+  `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>T3 Dock preview</title>
+<meta http-equiv="Content-Security-Policy" content="${tabContentSecurityPolicy({ nonce: "preview", assetSource: "file:", serverUrl: init.baseUrl })}">
+<style>${css}</style></head>
 <body><div id="root"></div>
-<script>
+<script nonce="preview">
 window.acquireVsCodeApi = () => ({ postMessage(m) {
   console.log("to host", JSON.stringify(m));
   if (m.type === "ready") window.postMessage(${JSON.stringify(init)}, "*");
 } });
 </script>
-<script>${js}</script></body></html>`,
+<script nonce="preview">${js}</script></body></html>`,
 );
 console.log(out);

@@ -5,6 +5,7 @@ import * as vscode from "vscode";
 import type { TabHostMessage, TabWebviewMessage } from "../t3tab/protocol.ts";
 import type { Session } from "../session.ts";
 import { type DiffDocuments, openPatch } from "./diff.ts";
+import { tabContentSecurityPolicy } from "../t3tab/csp.ts";
 
 export class T3Tab implements vscode.Disposable {
   private panel: vscode.WebviewPanel | null = null;
@@ -86,6 +87,9 @@ export class T3Tab implements vscode.Disposable {
       case "connect":
         await vscode.commands.executeCommand("t3Dock.connect");
         return;
+      case "error":
+        this.session.log.error(`T3 tab: ${m.message}`);
+        return;
       case "focusThread":
         return this.setShown(m.threadId);
       case "openDiff":
@@ -135,17 +139,7 @@ export class T3Tab implements vscode.Disposable {
   private html(webview: vscode.Webview): string {
     const nonce = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join("");
     const asset = (name: string) => webview.asWebviewUri(vscode.Uri.joinPath(this.extensionUri, "out", name)).toString();
-    const server = new URL(this.session.baseUrl);
-    const socket = `${server.protocol === "https:" ? "wss:" : "ws:"}//${server.host}`;
-    // The tab talks to T3 directly (T3 allows any origin), so its server is the only remote it may reach.
-    const csp = [
-      "default-src 'none'",
-      `script-src 'nonce-${nonce}'`,
-      `style-src ${webview.cspSource} 'unsafe-inline'`,
-      `font-src ${webview.cspSource} data:`,
-      `img-src ${webview.cspSource} ${server.origin} data: blob:`,
-      `connect-src ${server.origin} ${socket}`,
-    ].join("; ");
+    const csp = tabContentSecurityPolicy({ nonce, assetSource: webview.cspSource, serverUrl: this.session.baseUrl });
     return `<!doctype html>
 <html lang="en" class="dark">
 <head>
