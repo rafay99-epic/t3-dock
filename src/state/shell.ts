@@ -1,7 +1,7 @@
 // Projects and threads from orchestration.subscribeShell. Pure reducer; covered by test/shell.test.ts.
 import * as DateTime from "effect/DateTime";
-import type { OrchestrationProjectShell } from "../../vendor/contracts/orchestrationProject.ts";
-import type { OrchestrationV2ShellStreamItem, OrchestrationV2ThreadShell } from "../../vendor/contracts/orchestrationV2.ts";
+import type { OrchestrationProjectShell } from "@t3tools/contracts";
+import type { OrchestrationV2ShellStreamItem, OrchestrationV2ThreadShell } from "@t3tools/contracts";
 import type { RunState } from "../protocol.ts";
 
 export type ShellItem = OrchestrationV2ShellStreamItem;

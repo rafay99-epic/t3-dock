@@ -16,7 +16,7 @@ const contexts = await Promise.all([
     target: "node20",
     external: ["vscode"],
     // The contracts tag this build was synced against, for the server version notice.
-    define: { __CONTRACTS_VERSION__: JSON.stringify(readFileSync("vendor/contracts/VERSION", "utf8").trim()) },
+    define: { __CONTRACTS_VERSION__: JSON.stringify(readFileSync("vendor/t3/VERSION", "utf8").trim()) },
   }),
   esbuild.context({
     ...common,

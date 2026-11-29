@@ -1,10 +1,16 @@
 {
-  // The chat UI runs in a browser webview: DOM types, JSX, no Node or vscode types.
+  // The T3 tab runs in a browser webview: DOM types, JSX, no Node or vscode types.
+  // Module flags match T3 web's tsconfig so its vendored files (vendor/t3) check the same way.
   "extends": "../tsconfig.json",
   "compilerOptions": {
-    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "lib": ["ES2023", "ES2024.Promise", "ESNext.Disposable", "DOM", "DOM.Iterable"],
     "jsx": "react-jsx",
-    "types": []
+    "erasableSyntaxOnly": false,
+    "verbatimModuleSyntax": false,
+    "allowSyntheticDefaultImports": true,
+    "esModuleInterop": true,
+    "types": [],
+    "paths": { "~/*": ["../vendor/t3/apps/web/src/*"] }
   },
   "include": ["../webview", "../src/protocol.ts", "../src/format.ts"]
 }

@@ -1,8 +1,8 @@
 // One open thread: applies orchestration.subscribeThread items with T3's own reducer
-// (vendor/client/threadStream.ts) and builds the webview's ThreadView from the result.
+// (@t3tools/client-runtime/state/thread-stream) and builds the webview's ThreadView from the result.
 import * as DateTime from "effect/DateTime";
-import type { OrchestrationV2ThreadStreamItem } from "../../vendor/contracts/orchestrationV2.ts";
-import { applyThreadStreamItem, initialThreadStreamState, type ThreadStreamState } from "../../vendor/client/threadStream.ts";
+import type { OrchestrationV2ThreadStreamItem } from "@t3tools/contracts";
+import { applyThreadStreamItem, initialThreadStreamState, type ThreadStreamState } from "@t3tools/client-runtime/state/thread-stream";
 import type { ThreadView } from "../protocol.ts";
 import { toChatItems, type TurnItem } from "./chatModel.ts";
 import { runStateOf, type ProjectShell, type ThreadShell } from "./shell.ts";

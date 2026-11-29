@@ -18,5 +18,5 @@
     "resolveJsonModule": true,
     "types": ["node", "vscode"]
   },
-  "include": ["src", "test", "vendor"]
+  "include": ["src", "test"]
 }

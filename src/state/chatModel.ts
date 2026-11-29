@@ -1,6 +1,6 @@
 // T3 turn items -> the chat webview's ChatItem list. Pure; covered by test/chatModel.test.ts.
 import * as DateTime from "effect/DateTime";
-import type { OrchestrationV2RuntimeRequest, OrchestrationV2TurnItem } from "../../vendor/contracts/orchestrationV2.ts";
+import type { OrchestrationV2RuntimeRequest, OrchestrationV2TurnItem } from "@t3tools/contracts";
 import type { ChatItem, FileRow, ItemStatus, TodoStep } from "../protocol.ts";
 
 export type TurnItem = OrchestrationV2TurnItem;

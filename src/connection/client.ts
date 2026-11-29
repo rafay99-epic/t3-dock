@@ -1,5 +1,5 @@
 // The connection to one T3 server: token -> ticket -> typed RPC socket, with reconnects.
-// Uses T3's own contracts (vendor/contracts), so calls and stream items are fully typed.
+// Uses T3's own contracts (@t3tools/contracts, vendored at the server tag), so calls and stream items are fully typed.
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -17,9 +17,9 @@ import {
   AuthEnvironmentBootstrapTokenType,
   AuthTokenExchangeGrantType,
   AuthWebSocketTicketResult,
-} from "../../vendor/contracts/auth.ts";
-import { ORCHESTRATION_PROTOCOL_QUERY_PARAM, ORCHESTRATION_PROTOCOL_VERSION } from "../../vendor/contracts/environment.ts";
-import { WsRpcGroup } from "../../vendor/contracts/rpc.ts";
+} from "@t3tools/contracts";
+import { ORCHESTRATION_PROTOCOL_QUERY_PARAM, ORCHESTRATION_PROTOCOL_VERSION } from "@t3tools/contracts";
+import { WsRpcGroup } from "@t3tools/contracts";
 import type { ConnectionState } from "../protocol.ts";
 import { backoffDelayMs } from "./backoff.ts";
 
