@@ -29,8 +29,8 @@
 .markdown th { background: var(--code-bg); text-align: left; font-weight: 600; }
 
 /* Task lists: codicons in place of native checkboxes. */
-.markdown .task-list-item { list-style: none; margin-left: -1.2em; }
-.markdown .task-icon { font-size: 14px; margin-right: 4px; vertical-align: -2px; color: var(--muted); }
+.markdown .task-list-item { list-style: none; margin-left: -1.2em; position: relative; padding-left: 20px; }
+.markdown .task-icon { position: absolute; left: 0; top: 0.2em; font-size: 14px; color: var(--muted); }
 .markdown .task-icon.done { color: var(--success); }
 
 .markdown hr { border: 0; border-top: 1px solid var(--vscode-panel-border, var(--vscode-widget-border)); margin: 0.8em 0; }

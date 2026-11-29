@@ -226,7 +226,7 @@ export function ComposerBox(props: {
       />
       <div className="composer-foot">
         <button type="button" className="icon attach" title="Attach images" aria-label="Attach images" onClick={() => fileInput.current?.click()}>
-          <i className="codicon codicon-file-media" aria-hidden />
+          <i className="codicon codicon-attach" aria-hidden />
         </button>
         <button type="button" className="icon attach" title="Attach the active file or selection" aria-label="Attach the active file or selection" onClick={() => send({ type: "attachEditor" })}>
           <i className="codicon codicon-code" aria-hidden />

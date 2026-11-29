@@ -2,7 +2,7 @@
   "name": "t3-dock",
   "displayName": "T3 Dock",
   "description": "A Cursor-style sidebar for your T3 Code server: threads, agents, approvals and diffs inside VS Code and Cursor.",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "publisher": "rafay99",
   "license": "UNLICENSED",
   "private": true,

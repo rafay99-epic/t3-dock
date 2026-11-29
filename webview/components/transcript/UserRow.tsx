@@ -42,8 +42,8 @@ function Thumbnail({ image, onOpen }: { image: AttachmentView; onOpen: () => voi
   }, [image.id, image.url]);
   if (image.url === null) {
     return (
-      <span className="thumb placeholder" title={image.name}>
-        <i className="codicon codicon-file-media" aria-hidden />
+      <span className="thumb placeholder" role="img" aria-label={`${image.name}, loading`} title={image.name}>
+        <i className="codicon codicon-loading codicon-modifier-spin" aria-hidden />
       </span>
     );
   }

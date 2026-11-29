@@ -97,9 +97,10 @@ const DIVIDER_ICON: Record<Row<"divider">["icon"], string> = {
 
 export function DividerRow({ row }: { row: Row<"divider"> }) {
   return (
-    <div className="divider" role="separator">
+    <div className="divider">
       <i className={`codicon codicon-${DIVIDER_ICON[row.icon]}`} aria-hidden />
-      <span>{row.text}</span>
+      {/* Paths may break after each "/" so a worktree path never leaves one orphan word. */}
+      <span>{row.text.split("/").flatMap((part, i) => (i === 0 ? [part] : ["/", <wbr key={i} />, part]))}</span>
     </div>
   );
 }

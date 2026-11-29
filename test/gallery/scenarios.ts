@@ -656,6 +656,7 @@ const base: readonly Scenario[] = [
     look: "Icon per kind, verb + main + dim columns, truncation of long paths, +/- colors.",
     messages: open(SYNC, [
       work({
+        status: "running",
         defaultOpen: true,
         durationMs: 3 * MIN + 4 * SEC,
         entries: [

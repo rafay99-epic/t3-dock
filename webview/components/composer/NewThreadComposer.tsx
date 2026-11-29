@@ -54,13 +54,13 @@ export function NewThreadComposer({ project }: { project: ProjectView }) {
           <>
             <ModelButton value={shown} fallback={fallback ?? { label: "Model" }} placement="below" onPick={setModel} />
             <RuntimeModeSelect value={mode} onChange={setRuntimeMode} />
-            <PlanToggle on={plan} onToggle={() => setPlan((p) => !p)} />
             <SelectChevron>
               <select className="composer-select" aria-label="Workspace" title="Work in the project folder, or in a new git worktree" value={workspace} onChange={(e) => setWorkspace(e.target.value === "worktree" ? "worktree" : "local")}>
                 <option value="local">Local</option>
                 <option value="worktree">Worktree</option>
               </select>
             </SelectChevron>
+            <PlanToggle on={plan} onToggle={() => setPlan((p) => !p)} />
           </>
         }
         actions={

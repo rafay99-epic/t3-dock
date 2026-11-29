@@ -118,7 +118,6 @@ export function AgentCard({ card, now }: { card: AgentCardView; now: number }) {
             </span>
             {meta ? ` · ${meta}` : null}
           </span>
-          {card.findings !== undefined ? <span className="agent-findings">{card.findings === 1 ? "1 finding" : `${card.findings} findings`}</span> : null}
         </span>
         {line ? (
           <span className="agent-line" title={card.line ?? undefined}>
@@ -137,9 +136,10 @@ export function AgentCard({ card, now }: { card: AgentCardView; now: number }) {
       ) : (
         <div className="agent-open">{body}</div>
       )}
-      {time || review || card.canStop ? (
+      {time || review || card.canStop || card.findings !== undefined ? (
         <span className="agent-side">
           {time ? <span className="agent-time">{time}</span> : null}
+          {card.findings !== undefined ? <span className="agent-findings">{card.findings === 1 ? "1 finding" : `${card.findings} findings`}</span> : null}
           {review ? (
             <button type="button" className="secondary agent-action" aria-label={`Review ${card.title}`} title="Open the thread to respond" onClick={open}>
               Review
