@@ -182,6 +182,12 @@ function html(webview: vscode.Webview, extensionUri: vscode.Uri): string {
 </html>`;
 }
 
+/**
+ * Cursor reserves the secondary sidebar for its own agent and drops our chat view into the Explorer,
+ * so there threads open in an editor tab beside the code instead.
+ */
+const SIDEBAR_CHAT = !/cursor/i.test(vscode.env.appName);
+
 /** Owns the sidebar chat view and any chat editor tabs. */
 export class ChatController implements vscode.WebviewViewProvider, vscode.Disposable {
   private sidebar: { readonly view: vscode.WebviewView; readonly surface: ChatSurface } | null = null;
@@ -192,7 +198,7 @@ export class ChatController implements vscode.WebviewViewProvider, vscode.Dispos
   readonly session: Session;
   readonly diffs: DiffDocuments;
   private readonly extensionUri: vscode.Uri;
-  /** Fires with the thread the sidebar chat shows (status bar timer, tree selection). */
+  /** Fires with the thread the chat shows (status bar timer, tree selection). */
   readonly onDidChangeThread = this.changed.event;
 
   constructor(session: Session, diffs: DiffDocuments, extensionUri: vscode.Uri) {
@@ -200,6 +206,7 @@ export class ChatController implements vscode.WebviewViewProvider, vscode.Dispos
     this.diffs = diffs;
     this.extensionUri = extensionUri;
     this.registration = vscode.window.registerWebviewViewProvider("t3dock.chat", this, { webviewOptions: { retainContextWhenHidden: true } });
+    void vscode.commands.executeCommand("setContext", "t3dock.sidebarChat", SIDEBAR_CHAT);
   }
 
   resolveWebviewView(view: vscode.WebviewView): void {
@@ -213,10 +220,15 @@ export class ChatController implements vscode.WebviewViewProvider, vscode.Dispos
     surface.setThread(this.lastThreadId);
   }
 
-  /** Shows a thread in the sidebar chat, opening the view if needed. */
+  /** Shows a thread in the sidebar chat (or the chat tab in Cursor), opening it if needed. */
   async open(threadId: string | null): Promise<void> {
     this.lastThreadId = threadId;
-    if (this.sidebar) {
+    if (!SIDEBAR_CHAT) {
+      const [tab] = this.panels;
+      if (!tab) return this.openInEditor(threadId);
+      tab[1].setThread(threadId);
+      tab[0].reveal(tab[0].viewColumn, true);
+    } else if (this.sidebar) {
       this.sidebar.surface.setThread(threadId);
       this.sidebar.view.show(true);
     } else {
@@ -227,8 +239,7 @@ export class ChatController implements vscode.WebviewViewProvider, vscode.Dispos
 
   /** Opens a thread in its own editor tab (fallback for editors without the secondary sidebar). */
   openInEditor(threadId: string | null): void {
-    const title = threadId ? (this.session.thread(threadId)?.title ?? "T3") : "New T3 thread";
-    const panel = vscode.window.createWebviewPanel("t3dock.chatPanel", title, vscode.ViewColumn.Beside, { retainContextWhenHidden: true });
+    const panel = vscode.window.createWebviewPanel("t3dock.chatPanel", this.tabTitle(threadId), vscode.ViewColumn.Beside, { retainContextWhenHidden: true });
     panel.iconPath = vscode.Uri.joinPath(this.extensionUri, "media", "t3.svg");
     const surface = new ChatSurface(this, panel.webview, this.extensionUri);
     this.panels.set(panel, surface);
@@ -238,6 +249,10 @@ export class ChatController implements vscode.WebviewViewProvider, vscode.Dispos
     });
     panel.onDidChangeViewState(() => this.surfaceChanged());
     surface.setThread(threadId);
+  }
+
+  private tabTitle(threadId: string | null): string {
+    return threadId ? (this.session.thread(threadId)?.title ?? "T3") : "New T3 thread";
   }
 
   get currentThreadId(): string | null {
@@ -251,9 +266,12 @@ export class ChatController implements vscode.WebviewViewProvider, vscode.Dispos
     return false;
   }
 
+  /** Called when any chat surface changes thread or visibility: syncs tab titles, context key and listeners. */
   surfaceChanged(): void {
-    const id = this.sidebar?.surface.threadId ?? null;
-    if (this.sidebar) this.lastThreadId = id;
+    for (const [panel, surface] of this.panels) panel.title = this.tabTitle(surface.threadId);
+    const tab = [...this.panels].find(([panel]) => panel.active) ?? [...this.panels].find(([panel]) => panel.visible);
+    const id = this.sidebar?.surface.threadId ?? tab?.[1].threadId ?? null;
+    if (this.sidebar || tab) this.lastThreadId = id;
     void vscode.commands.executeCommand("setContext", "t3dock.threadOpen", id !== null);
     this.changed.fire(id);
   }

@@ -57,7 +57,7 @@ export class StatusBar implements vscode.Disposable {
       this.set(`$(play-circle) T3 running ${elapsed}${others}`, timed.title, { command: "t3Dock.openThread", title: "Open thread", arguments: [timed.id] });
     } else if (running.length) {
       this.set(`$(play-circle) T3 ${running.length} running`, running.map((t) => t.title).join("\n"), { command: "workbench.view.extension.t3dock", title: "Show threads" });
-    } else this.set("$(comment-discussion) T3", "Open T3 chat", { command: "t3dock.chat.focus", title: "Open chat" });
+    } else this.set("$(comment-discussion) T3", "Show T3 threads", { command: "workbench.view.extension.t3dock", title: "Show threads" });
 
     // Tick only while showing an elapsed time; it's a text update, not an animation.
     const ticking = c.kind === "online" && !waiting.length && Boolean(timed);

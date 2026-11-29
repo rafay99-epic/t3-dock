@@ -47,6 +47,7 @@
           "type": "webview",
           "id": "t3dock.chat",
           "name": "Chat",
+          "when": "t3dock.sidebarChat",
           "icon": "media/t3.svg",
           "contextualTitle": "T3"
         }

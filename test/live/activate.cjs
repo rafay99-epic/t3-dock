@@ -1,6 +1,7 @@
 // Loads the built out/extension.cjs with a minimal fake `vscode` module and activates it against a
 // live T3 server, then prints what the tree, status bar and chat webview would show.
 //   pnpm build && node test/live/activate.cjs        (uses ~/.t3-dock-dev-token)
+//   T3_APP=Cursor node test/live/activate.cjs        (Cursor: threads open in one reused chat tab)
 const Module = require("node:module");
 const fs = require("node:fs");
 const os = require("node:os");
@@ -13,7 +14,8 @@ class EventEmitter {
   fire(v) { for (const l of [...this.listeners]) l(v); }
   dispose() { this.listeners.clear(); }
 }
-const record = { context: {}, status: null, tree: null, posted: [], errors: [], view: null };
+const record = { context: {}, status: null, tree: null, posted: [], errors: [], view: null, commands: {}, panels: [] };
+const cursor = process.env.T3_APP === "Cursor";
 class ThemeIcon { constructor(id) { this.id = id; } }
 class TreeItem { constructor(label, state) { this.label = label; this.collapsibleState = state; } }
 const vscode = {
@@ -31,9 +33,9 @@ const vscode = {
   TextEditorRevealType: { InCenterIfOutsideViewport: 2 },
   TextEditorSelectionChangeKind: { Keyboard: 1, Mouse: 2, Command: 3 },
   Range: class {},
-  env: { appName: "Fake Code" },
+  env: { appName: process.env.T3_APP ?? "Fake Code" },
   commands: {
-    registerCommand: () => disposable(),
+    registerCommand: (id, fn) => { record.commands[id] = fn; return disposable(); },
     executeCommand: async (id, key, value) => { if (id === "setContext") record.context[key] = value; },
   },
   workspace: {
@@ -54,6 +56,12 @@ const vscode = {
     createStatusBarItem: () => { const item = { show() {}, dispose() {} }; record.status = item; return item; },
     createTextEditorDecorationType: () => ({ dispose() {} }),
     createOutputChannel: () => ({ info() {}, warn: (m) => record.errors.push("log.warn: " + m), error: (m) => record.errors.push("log.error: " + m), dispose() {} }),
+    createWebviewPanel: (type, title) => {
+      const panel = { title, active: true, visible: true, viewColumn: 2, reveals: 0, reveal() { this.reveals++; }, onDidDispose: () => disposable(), onDidChangeViewState: () => disposable(), dispose() {} };
+      panel.webview = makeWebview();
+      record.panels.push(panel);
+      return panel;
+    },
     registerWebviewViewProvider: (id, provider) => { record.chatProvider = provider; return disposable(); },
     onDidChangeTextEditorSelection: () => disposable(),
     showErrorMessage: (m) => record.errors.push(m),
@@ -69,9 +77,11 @@ const ext = require(path.join(__dirname, "../../out/extension.cjs"));
 const ctx = { subscriptions: [], extensionUri: { fsPath: path.join(__dirname, "../..") }, secrets: { get: async () => token, store: async () => {}, delete: async () => {} } };
 ext.activate(ctx);
 
-// Resolve the chat view like VS Code would, capturing messages posted to the webview.
-const webview = { options: {}, html: "", cspSource: "vscode-webview:", asWebviewUri: (u) => u, postMessage: async (m) => { record.posted.push(m); return true; }, onDidReceiveMessage: (fn) => { record.fromWebview = fn; return disposable(); } };
-record.chatProvider.resolveWebviewView({ webview, visible: true, show() {}, onDidDispose: () => disposable(), onDidChangeVisibility: () => disposable() });
+// Resolve the chat view like VS Code would (Cursor hides it), capturing messages posted to the webview.
+function makeWebview() {
+  return { options: {}, html: "", cspSource: "vscode-webview:", asWebviewUri: (u) => u, postMessage: async (m) => { record.posted.push(m); return true; }, onDidReceiveMessage: (fn) => { record.fromWebview = fn; return disposable(); } };
+}
+if (!cursor) record.chatProvider.resolveWebviewView({ webview: makeWebview(), visible: true, show() {}, onDidDispose: () => disposable(), onDidChangeVisibility: () => disposable() });
 
 setTimeout(async () => {
   const roots = record.tree.getChildren();
@@ -88,7 +98,13 @@ setTimeout(async () => {
   const threads = [...roots.filter((n) => n.kind === "project").flatMap((p) => record.tree.getChildren(p))].filter((n) => n.kind === "thread");
   const target = threads.find((n) => n.thread.activeRunId) ?? threads[0];
   record.posted.length = 0;
-  await record.fromWebview({ type: "openThread", threadId: target.thread.id });
+  if (cursor) {
+    // Click two threads in the tree: the first opens a tab, the second reuses it.
+    await record.commands["t3Dock.openThread"](threads.find((n) => n !== target).thread.id);
+    await record.commands["t3Dock.openThread"](target.thread.id);
+    const p = record.panels;
+    console.log("chat tabs:", p.length, p.map((x) => `"${x.title}" (revealed ${x.reveals}x)`).join(", "));
+  } else await record.fromWebview({ type: "openThread", threadId: target.thread.id });
   setTimeout(() => {
     const views = record.posted.filter((m) => m.type === "thread" && m.view);
     const last = views.at(-1)?.view;
