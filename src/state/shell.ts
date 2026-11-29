@@ -1,6 +1,6 @@
 // Projects and threads from orchestration.subscribeShell. Pure reducer; covered by test/shell.test.ts.
 import * as DateTime from "effect/DateTime";
-import type { OrchestrationProjectShell } from "@t3tools/contracts";
+import { isListedThreadLineage, type OrchestrationProjectShell } from "@t3tools/contracts";
 import type { OrchestrationV2ShellStreamItem, OrchestrationV2ThreadShell } from "@t3tools/contracts";
 import type { RunState } from "../protocol.ts";
 
@@ -84,10 +84,22 @@ export interface TreeGroup {
 
 const updated = (t: ThreadShell) => DateTime.toEpochMillis(t.updatedAt);
 
-/** Projects for the tree: open workspace folders first, then by latest thread activity. */
+/**
+ * Whether a thread gets its own row. Mirrors T3's isShownUnderParent (client-runtime threadShell.ts):
+ * subagents, side chats and tasks delegated from a thread that is itself here live inside their parent.
+ */
+export function isListedThread(thread: ThreadShell, state: ShellState): boolean {
+  if (!isListedThreadLineage(thread.lineage)) return false;
+  const parent = thread.delegatedFrom?.threadId;
+  return !(parent && state.threads.has(parent));
+}
+
+/** Projects for the tree: open workspace folders first, then by latest thread activity. Child threads are left out. */
 export function groupForTree(state: ShellState, workspaceFolders: readonly string[]): TreeGroup[] {
   const byProject = new Map<string, ThreadShell[]>();
-  for (const t of state.threads.values()) byProject.set(t.projectId, [...(byProject.get(t.projectId) ?? []), t]);
+  for (const t of state.threads.values()) {
+    if (isListedThread(t, state)) byProject.set(t.projectId, [...(byProject.get(t.projectId) ?? []), t]);
+  }
   const norm = (p: string) => p.replace(/[\\/]+$/, "");
   const open = new Set(workspaceFolders.map(norm));
   return [...state.projects.values()]

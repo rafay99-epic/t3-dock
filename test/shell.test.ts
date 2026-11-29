@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import * as DateTime from "effect/DateTime";
-import { applyShellItem, emptyShell, groupForTree, runStateOf, type ShellItem, type ThreadShell } from "../src/state/shell.ts";
+import { applyShellItem, emptyShell, groupForTree, isListedThread, runStateOf, type ShellItem, type ThreadShell } from "../src/state/shell.ts";
 
 const at = (m: number) => DateTime.makeUnsafe(Date.UTC(2026, 10, 29, 12, m));
 // Fixtures carry only the fields the reducer reads; the cast is test-only.
 const thread = (id: string, projectId: string, fields: Record<string, unknown> = {}) =>
-  ({ id, projectId, title: id, activeRunId: null, pendingRuntimeRequest: null, lastError: null, updatedAt: at(0), archivedAt: null, deletedAt: null, ...fields }) as unknown as ThreadShell;
+  ({ id, projectId, title: id, activeRunId: null, pendingRuntimeRequest: null, lastError: null, updatedAt: at(0), archivedAt: null, deletedAt: null, lineage: { relationshipToParent: null, sideChat: false }, ...fields }) as unknown as ThreadShell;
 const item = (x: Record<string, unknown>) => x as unknown as ShellItem;
 const project = (id: string, workspaceRoot: string) => ({ id, title: id, workspaceRoot });
 
@@ -64,4 +64,23 @@ test("tree groups open workspace folders first, threads newest first", () => {
     ["p1", true, ["t1"]],
     ["p2", false, ["t4", "t2"]],
   ]);
+});
+
+test("subagents, side chats and threads delegated from a listed thread get no row, like T3", () => {
+  const s = applyShellItem(emptyShell, item({
+    kind: "snapshot",
+    snapshot: {
+      snapshotSequence: 1,
+      projects: [project("p1", "/code/a")],
+      threads: [
+        thread("parent", "p1"),
+        thread("sub", "p1", { lineage: { relationshipToParent: "subagent", sideChat: false } }),
+        thread("side", "p1", { lineage: { relationshipToParent: null, sideChat: true } }),
+        thread("delegated", "p1", { delegatedFrom: { threadId: "parent" } }),
+        thread("orphan", "p1", { delegatedFrom: { threadId: "gone" } }),
+      ],
+    },
+  }));
+  assert.deepEqual([...s.threads.values()].filter((t) => isListedThread(t, s)).map((t) => t.id).sort(), ["orphan", "parent"]);
+  assert.deepEqual(groupForTree(s, [])[0]?.threads.map((t) => t.id).sort(), ["orphan", "parent"]);
 });
