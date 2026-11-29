@@ -2,15 +2,14 @@
 // it holds the open thread, maps it to protocol messages and runs the webview's requests.
 import { randomBytes } from "node:crypto";
 import * as vscode from "vscode";
-import type { HostMessage, LaunchOptions, WebviewMessage } from "../protocol.ts";
-import type { Session } from "../session.ts";
-import type { ThreadState } from "../state/thread.ts";
+import { RUNTIME_MODES, type HostMessage, type LaunchOptions, type WebviewMessage } from "../protocol.ts";
+import { modelKey, type Session, type ThreadHandle } from "../session.ts";
 import { type DiffDocuments, openFileChange, openThreadChanges } from "./diff.ts";
 
 const UPDATE_THROTTLE_MS = 60;
 
 class ChatSurface implements vscode.Disposable {
-  private held: { readonly state: ThreadState; readonly onDidChange: vscode.Event<void>; dispose(): void } | null = null;
+  private held: ThreadHandle | null = null;
   private heldListener: vscode.Disposable | null = null;
   private readonly subscriptions: vscode.Disposable[] = [];
   private pending: ReturnType<typeof setTimeout> | undefined;
@@ -82,13 +81,13 @@ class ChatSurface implements vscode.Disposable {
     const defaultProject = projects.find((p) => p.workspaceRoot === activeFolder) ?? projects.find((p) => folders.has(p.workspaceRoot)) ?? null;
     const models = this.session.modelOptions();
     const projectModel = defaultProject?.defaultModelSelection;
-    const defaultModel = projectModel ? models.find((m) => m.key === `${projectModel.instanceId}:${projectModel.model}`) : models[0];
+    const defaultModel = (projectModel && models.find((m) => m.key === modelKey(projectModel))) ?? models[0];
     return {
       projects: projects.map((p) => ({ id: p.id, title: p.title })),
       defaultProjectId: defaultProject?.id ?? null,
       models: models.map(({ key, label }) => ({ key, label })),
       defaultModelKey: defaultModel?.key ?? null,
-      runtimeModes: ["full-access", "auto", "auto-accept-edits", "approval-required"],
+      runtimeModes: RUNTIME_MODES,
     };
   }
 
@@ -193,7 +192,7 @@ export class ChatController implements vscode.WebviewViewProvider, vscode.Dispos
   readonly session: Session;
   readonly diffs: DiffDocuments;
   private readonly extensionUri: vscode.Uri;
-  /** Fires with the thread the sidebar chat shows (status bar, follow mode). */
+  /** Fires with the thread the sidebar chat shows (status bar timer, tree selection). */
   readonly onDidChangeThread = this.changed.event;
 
   constructor(session: Session, diffs: DiffDocuments, extensionUri: vscode.Uri) {

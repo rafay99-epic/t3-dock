@@ -8,7 +8,7 @@ export type RuntimeRequest = OrchestrationV2RuntimeRequest;
 
 const OUTPUT_TAIL_LINES = 40;
 
-const APPROVAL_TITLES: Readonly<Record<string, string>> = {
+const APPROVAL_TITLES: Partial<Record<Extract<TurnItem, { type: "approval_request" }>["requestKind"], string>> = {
   command: "Run this command?",
   "file-change": "Edit this file?",
   "file-read": "Read this file?",

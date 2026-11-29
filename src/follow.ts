@@ -3,14 +3,14 @@ import * as vscode from "vscode";
 const IGNORED = /[\\/](node_modules|\.git|dist|build|out|\.next|\.turbo|\.expo|coverage|_generated|\.DS_Store)([\\/]|$)/;
 const MAX_BYTES = 1_000_000;
 const HIGHLIGHT_MS = 2500;
-/** After the user types or clicks in an editor, don't yank tabs away for this long. */
+/** After the user types or clicks in an editor, hold agent edits back for this long. */
 const USER_IDLE_MS = 4000;
 
 /**
  * Follow mode: when a workspace file changes on disk (the agent wrote it), open it
  * without stealing focus, scroll to the changed lines and flash them. Edits saved
- * from the editor itself, changes while the user is actively in an editor, and changes while no
- * T3 turn is running (formatters, git, builds) are skipped.
+ * from the editor itself and changes while no T3 turn is running (formatters, git, builds) are
+ * skipped; while you're typing, the latest change waits until you pause.
  */
 export function startFollow(targetColumn: () => vscode.ViewColumn, agentActive: () => boolean): vscode.Disposable {
   const snapshots = new Map<string, string>();
@@ -32,7 +32,13 @@ export function startFollow(targetColumn: () => vscode.ViewColumn, agentActive: 
   vscode.workspace.textDocuments.forEach(remember);
 
   const show = async (uri: vscode.Uri) => {
-    if (Date.now() - lastUserActivity < USER_IDLE_MS) return;
+    // While you're typing, hold the change and show the latest one once you pause.
+    const idleIn = USER_IDLE_MS - (Date.now() - lastUserActivity);
+    if (idleIn > 0) {
+      clearTimeout(timer);
+      timer = setTimeout(() => pending && void show(pending), idleIn);
+      return;
+    }
     const bytes = await vscode.workspace.fs.readFile(uri).then(
       (b) => b,
       () => undefined,

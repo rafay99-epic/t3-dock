@@ -9,7 +9,8 @@ import { groupForTree, runStateOf, type TreeGroup, type ThreadShell } from "../s
 const THREADS_PER_PROJECT = 50;
 
 type Node =
-  | { readonly kind: "banner"; readonly text: string }
+  /** `retry` banners (offline) reconnect on click; others (version notice) only inform. */
+  | { readonly kind: "banner"; readonly text: string; readonly retry: boolean }
   | { readonly kind: "project"; readonly group: TreeGroup }
   | { readonly kind: "thread"; readonly thread: ThreadShell }
   | { readonly kind: "more"; readonly count: number };
@@ -63,8 +64,8 @@ export class ThreadsTree implements vscode.TreeDataProvider<Node>, vscode.Dispos
       const { connectionState: c, shell, versionNotice } = this.session;
       if (c.kind === "unpaired" || (c.kind === "connecting" && shell.threads.size === 0)) return [];
       const banners: Node[] = [];
-      if (c.kind === "offline") banners.push({ kind: "banner", text: `${c.message}. Retrying in ${c.retryInSec}s` });
-      if (versionNotice) banners.push({ kind: "banner", text: versionNotice });
+      if (c.kind === "offline") banners.push({ kind: "banner", text: `${c.message}. Retrying in ${c.retryInSec}s`, retry: true });
+      if (versionNotice) banners.push({ kind: "banner", text: versionNotice, retry: false });
       const folders = (vscode.workspace.workspaceFolders ?? []).map((f) => f.uri.fsPath);
       return [...banners, ...groupForTree(shell, folders).map((group): Node => ({ kind: "project", group }))];
     }
@@ -80,7 +81,7 @@ export class ThreadsTree implements vscode.TreeDataProvider<Node>, vscode.Dispos
         const item = new vscode.TreeItem(node.text);
         item.iconPath = new vscode.ThemeIcon("warning", new vscode.ThemeColor("editorWarning.foreground"));
         item.tooltip = node.text;
-        item.command = { command: "t3Dock.refresh", title: "Retry now" };
+        if (node.retry) item.command = { command: "t3Dock.refresh", title: "Retry now" };
         return item;
       }
       case "project": {
@@ -100,7 +101,7 @@ export class ThreadsTree implements vscode.TreeDataProvider<Node>, vscode.Dispos
         item.id = `thread:${t.id}`;
         item.iconPath = STATE_ICON[state];
         item.description =
-          state === "needs-input" ? "approval" : state === "running" ? "running" : state === "failed" ? "failed" : age(DateTime.toEpochMillis(t.updatedAt));
+          state === "needs-input" ? (t.pendingRuntimeRequest?.kind === "user_input" ? "question" : "approval") : state === "running" ? "running" : state === "failed" ? "failed" : age(DateTime.toEpochMillis(t.updatedAt));
         item.tooltip = new vscode.MarkdownString(`**${t.title}**\n\n${t.modelSelection.model}${t.branch ? ` · \`${t.branch}\`` : ""}`);
         item.contextValue = `thread:${state}`;
         item.command = { command: "t3Dock.openThread", title: "Open thread", arguments: [t.id] };

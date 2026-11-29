@@ -6,5 +6,5 @@
     "jsx": "react-jsx",
     "types": []
   },
-  "include": ["../webview", "../src/protocol.ts"]
+  "include": ["../webview", "../src/protocol.ts", "../src/format.ts"]
 }

@@ -1,20 +1,17 @@
 // Right side of the status bar: idle, running with elapsed time, approval needed, offline.
+// Clicking always goes somewhere useful: connect, retry, the waiting thread or the running one.
 import * as DateTime from "effect/DateTime";
 import * as vscode from "vscode";
+import { formatElapsed } from "../format.ts";
 import type { Session } from "../session.ts";
-import { runStateOf } from "../state/shell.ts";
-
-const elapsed = (ms: number) => {
-  const s = Math.max(0, Math.round(ms / 1000));
-  return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${s % 60}s`;
-};
+import { runStateOf, type ThreadShell } from "../state/shell.ts";
 
 export class StatusBar implements vscode.Disposable {
   private readonly item = vscode.window.createStatusBarItem("t3dock.status", vscode.StatusBarAlignment.Right, 100);
   private readonly subscriptions: vscode.Disposable[];
   private timer: ReturnType<typeof setInterval> | undefined;
   private readonly session: Session;
-  /** The thread the chat view has open; its run gets the elapsed timer. */
+  /** The thread the chat view has open; its run wins when several are running. */
   private focusedThreadId: string | null = null;
 
   constructor(session: Session) {
@@ -40,23 +37,30 @@ export class StatusBar implements vscode.Disposable {
     const threads = [...shell.threads.values()];
     const waiting = threads.filter((t) => runStateOf(t) === "needs-input");
     const running = threads.filter((t) => runStateOf(t) === "running");
-    const focused = this.focusedThreadId ? shell.threads.get(this.focusedThreadId) : undefined;
+    const focused = running.find((t) => t.id === this.focusedThreadId);
+    // The run to time: the one the chat shows, else the only one.
+    const timed: ThreadShell | undefined = focused ?? (running.length === 1 ? running[0] : undefined);
     this.item.backgroundColor = undefined;
 
-    if (c.kind === "unpaired") this.set("$(plug) T3", "Connect to T3", "t3Dock.connect");
-    else if (c.kind === "offline") this.set("$(debug-disconnect) T3 offline", `${c.message}. Click to retry now.`, "t3Dock.refresh");
+    if (c.kind === "unpaired") this.set("$(plug) T3", "Connect to T3", { command: "t3Dock.connect", title: "Connect" });
+    else if (c.kind === "offline") this.set("$(debug-disconnect) T3 offline", `${c.message}. Click to retry now.`, { command: "t3Dock.refresh", title: "Retry" });
     else if (c.kind === "connecting") this.set("$(sync) T3", "Connecting to T3", undefined);
     else if (waiting.length) {
-      this.set(`$(shield) T3 ${waiting.length > 1 ? `${waiting.length} approvals` : "approval needed"}`, "Go to the thread waiting on you", "t3Dock.focusAttention");
+      this.set(`$(shield) T3 ${waiting.length > 1 ? `${waiting.length} waiting` : "approval needed"}`, "Go to the thread waiting on you", {
+        command: "t3Dock.focusAttention",
+        title: "Go to thread",
+      });
       this.item.backgroundColor = new vscode.ThemeColor("statusBarItem.warningBackground");
-    } else if (focused?.activeRunId && focused.activityRunStartedAt) {
-      const started = DateTime.toEpochMillis(focused.activityRunStartedAt);
-      this.set(`$(play-circle) T3 running ${elapsed(Date.now() - started)}`, focused.title, "t3dock.chat.focus");
-    } else if (running.length) this.set(`$(play-circle) T3 ${running.length} running`, running.map((t) => t.title).join("\n"), "t3dock.chat.focus");
-    else this.set("$(comment-discussion) T3", "Open T3 chat", "t3dock.chat.focus");
+    } else if (timed?.activityRunStartedAt) {
+      const elapsed = formatElapsed(Date.now() - DateTime.toEpochMillis(timed.activityRunStartedAt));
+      const others = running.length > 1 ? ` +${running.length - 1}` : "";
+      this.set(`$(play-circle) T3 running ${elapsed}${others}`, timed.title, { command: "t3Dock.openThread", title: "Open thread", arguments: [timed.id] });
+    } else if (running.length) {
+      this.set(`$(play-circle) T3 ${running.length} running`, running.map((t) => t.title).join("\n"), { command: "workbench.view.extension.t3dock", title: "Show threads" });
+    } else this.set("$(comment-discussion) T3", "Open T3 chat", { command: "t3dock.chat.focus", title: "Open chat" });
 
     // Tick only while showing an elapsed time; it's a text update, not an animation.
-    const ticking = c.kind === "online" && !waiting.length && Boolean(focused?.activeRunId);
+    const ticking = c.kind === "online" && !waiting.length && Boolean(timed);
     if (ticking && !this.timer) this.timer = setInterval(() => this.render(), 1000);
     if (!ticking && this.timer) {
       clearInterval(this.timer);
@@ -64,7 +68,7 @@ export class StatusBar implements vscode.Disposable {
     }
   }
 
-  private set(text: string, tooltip: string, command: string | undefined): void {
+  private set(text: string, tooltip: string, command: vscode.Command | undefined): void {
     this.item.text = text;
     this.item.tooltip = tooltip;
     this.item.command = command;

@@ -9,13 +9,6 @@ import { runStateOf, type ProjectShell, type ThreadShell } from "./shell.ts";
 
 export type ThreadItem = OrchestrationV2ThreadStreamItem;
 
-const RUNTIME_MODE_LABELS: Readonly<Record<string, string>> = {
-  "full-access": "Full access",
-  auto: "Auto",
-  "auto-accept-edits": "Accept edits",
-  "approval-required": "Ask first",
-};
-
 export class ThreadState {
   private stream: ThreadStreamState = initialThreadStreamState;
   readonly threadId: string;
@@ -65,7 +58,7 @@ export class ThreadState {
       state: runStateOf(shell),
       runStartedAt: shell.activeRunId && shell.activityRunStartedAt ? DateTime.toEpochMillis(shell.activityRunStartedAt) : null,
       model: shell.modelSelection.model,
-      runtimeMode: RUNTIME_MODE_LABELS[shell.runtimeMode] ?? shell.runtimeMode,
+      runtimeMode: shell.runtimeMode,
       items: toChatItems(this.turnItems(), projection?.runtimeRequests ?? []),
       hasMoreHistory: this.stream.historyCursor !== null,
     };

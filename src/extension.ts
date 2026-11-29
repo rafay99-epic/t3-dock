@@ -14,7 +14,7 @@ import { ThreadsTree } from "./views/threadsTree.ts";
 function threadIdFrom(arg: unknown): string | null {
   if (typeof arg === "string") return arg;
   if (typeof arg === "object" && arg !== null && "thread" in arg) {
-    const thread = (arg as { thread: unknown }).thread;
+    const { thread } = arg;
     if (typeof thread === "object" && thread !== null && "id" in thread && typeof thread.id === "string") return thread.id;
   }
   return null;

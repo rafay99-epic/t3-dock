@@ -4,12 +4,20 @@ import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
+import * as Redacted from "effect/Redacted";
+import * as Schema from "effect/Schema";
 import * as Schedule from "effect/Schedule";
 import * as Stream from "effect/Stream";
 import * as RpcClient from "effect/rpc/RpcClient";
 import * as RpcSerialization from "effect/rpc/RpcSerialization";
 import * as Socket from "effect/socket/Socket";
-import { AuthAccessTokenType, AuthEnvironmentBootstrapTokenType, AuthTokenExchangeGrantType } from "../../vendor/contracts/auth.ts";
+import {
+  AuthAccessTokenResult,
+  AuthAccessTokenType,
+  AuthEnvironmentBootstrapTokenType,
+  AuthTokenExchangeGrantType,
+  AuthWebSocketTicketResult,
+} from "../../vendor/contracts/auth.ts";
 import { ORCHESTRATION_PROTOCOL_QUERY_PARAM, ORCHESTRATION_PROTOCOL_VERSION } from "../../vendor/contracts/environment.ts";
 import { WsRpcGroup } from "../../vendor/contracts/rpc.ts";
 import type { ConnectionState } from "../protocol.ts";
@@ -24,16 +32,17 @@ export class AuthRejectedError extends Error {}
 
 const HTTP_TIMEOUT_MS = 10_000;
 
-async function postJson<T>(url: string, init: RequestInit): Promise<T> {
+/** POSTs and decodes the JSON reply with T3's own response schema (via its JSON codec). */
+async function post<A, I>(schema: Schema.Codec<A, I>, url: string, init: RequestInit): Promise<A> {
   const res = await fetch(url, { ...init, method: "POST", signal: AbortSignal.timeout(HTTP_TIMEOUT_MS) });
   if (res.status === 401 || res.status === 403) throw new AuthRejectedError(`T3 rejected the credential (${res.status})`);
   if (!res.ok) throw new Error(`T3 returned ${res.status}`);
-  return (await res.json()) as T;
+  return Schema.decodeUnknownPromise(Schema.toCodecJson(schema))(await res.json());
 }
 
 /** Exchanges a one-time pairing code for a 30 day bearer token (T3's token-exchange grant). */
 export async function exchangePairingCode(baseUrl: string, credential: string, label: string): Promise<string> {
-  const body = await postJson<{ access_token?: string }>(`${baseUrl}/oauth/token`, {
+  const body = await post(AuthAccessTokenResult, `${baseUrl}/oauth/token`, {
     headers: { "content-type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({
       grant_type: AuthTokenExchangeGrantType,
@@ -44,7 +53,6 @@ export async function exchangePairingCode(baseUrl: string, credential: string, l
       client_device_type: "desktop",
     }),
   });
-  if (!body.access_token) throw new Error("T3 did not return a token");
   return body.access_token;
 }
 
@@ -62,8 +70,8 @@ export async function fetchServerVersion(baseUrl: string): Promise<string | null
 
 export interface ConnectionEvents {
   readonly onState: (state: ConnectionState) => void;
-  /** A fresh socket is up; (re)subscribe streams with this client. */
-  readonly onConnected: (rpc: T3Rpc) => void;
+  /** A fresh socket is up; (re)subscribe streams. */
+  readonly onConnected: () => void;
   readonly onAuthRejected: () => void;
 }
 
@@ -148,18 +156,19 @@ export class T3Connection {
     const baseUrl = this.config.baseUrl();
     let ticket: string;
     try {
-      const body = await postJson<{ ticket?: string }>(`${baseUrl}/api/auth/websocket-ticket/rpc`, {
+      const body = await post(AuthWebSocketTicketResult, `${baseUrl}/api/auth/websocket-ticket/rpc`, {
         headers: { authorization: `Bearer ${token}` },
       });
-      if (!body.ticket) throw new Error("T3 did not return a socket ticket");
-      ticket = body.ticket;
+      ticket = Redacted.value(body.ticket);
     } catch (error) {
       if (generation !== this.generation) return;
       if (error instanceof AuthRejectedError) {
         this.events.onAuthRejected();
         return this.events.onState({ kind: "unpaired" });
       }
-      return this.scheduleRetry(generation, `Can't reach T3 at ${baseUrl}`);
+      // fetch() rejects with TypeError on network failure; anything else is a real server answer.
+      const message = error instanceof TypeError ? `Can't reach T3 at ${baseUrl}` : `T3 connection failed: ${error instanceof Error ? error.message : String(error)}`;
+      return this.scheduleRetry(generation, message);
     }
     if (generation !== this.generation) return;
 
@@ -185,7 +194,7 @@ export class T3Connection {
       const rpc = yield* makeRpc;
       if (generation !== this.generation) return;
       this.rpc = rpc;
-      this.events.onConnected(rpc);
+      this.events.onConnected();
       return yield* Effect.never;
     }).pipe(Effect.scoped, Effect.provide(protocol));
 

@@ -84,6 +84,7 @@ export interface ThreadView {
   /** Epoch ms when the active run started; drives the elapsed timer. */
   readonly runStartedAt: number | null;
   readonly model: string;
+  /** Raw server value; the webview labels it (src/format.ts runtimeLabel). */
   readonly runtimeMode: string;
   readonly items: readonly ChatItem[];
   /** True while older turns exist on the server that are not loaded. */
@@ -99,7 +100,9 @@ export interface LaunchOptions {
   readonly runtimeModes: readonly RuntimeModeOption[];
 }
 
-export type RuntimeModeOption = "full-access" | "auto" | "auto-accept-edits" | "approval-required";
+/** T3's runtime modes, in the order the launch form offers them. */
+export const RUNTIME_MODES = ["full-access", "auto", "auto-accept-edits", "approval-required"] as const;
+export type RuntimeModeOption = (typeof RUNTIME_MODES)[number];
 
 /** How a prompt is delivered while a turn runs. `auto` = start now when idle. */
 export type SendMode = "auto" | "steer" | "queue" | "startNow" | "restart";

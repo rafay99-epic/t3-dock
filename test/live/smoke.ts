@@ -1,5 +1,5 @@
 // Live check against a running T3 server, outside VS Code. Not part of `pnpm test`.
-//   node test/live/smoke.ts            (uses ~/.t3-dock-spike-token, T3_URL or localhost:3773)
+//   node test/live/smoke.ts            (uses ~/.t3-dock-dev-token, T3_URL or localhost:3773)
 // Exercises the real modules: T3Connection, the shell reducer, T3's vendored thread reducer and
 // the chat view model, then prints what the extension would render.
 import { readFileSync } from "node:fs";
@@ -10,7 +10,7 @@ import { applyShellItem, emptyShell, groupForTree, runStateOf, type ShellState }
 import { ThreadState } from "../../src/state/thread.ts";
 
 const baseUrl = process.env.T3_URL ?? "http://localhost:3773";
-const token = readFileSync(join(homedir(), ".t3-dock-spike-token"), "utf8").trim();
+const token = readFileSync(join(homedir(), ".t3-dock-dev-token"), "utf8").trim();
 console.log("server", await fetchServerVersion(baseUrl));
 
 let shell: ShellState = emptyShell;
@@ -20,7 +20,7 @@ const done = new Promise<void>((resolve, reject) => {
     {
       onState: (s) => console.log("state", JSON.stringify(s)),
       onAuthRejected: () => reject(new Error("auth rejected")),
-      onConnected: (rpc) => {
+      onConnected: () => {
         conn.subscribe(
           (r) => r["orchestration.subscribeShell"]({}),
           (item) => {
@@ -55,7 +55,6 @@ const done = new Promise<void>((resolve, reject) => {
           },
           (err) => reject(new Error(err)),
         );
-        void rpc;
       },
     },
   );

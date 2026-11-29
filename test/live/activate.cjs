@@ -1,12 +1,12 @@
 // Loads the built out/extension.cjs with a minimal fake `vscode` module and activates it against a
 // live T3 server, then prints what the tree, status bar and chat webview would show.
-//   pnpm build && node test/live/activate.cjs        (uses ~/.t3-dock-spike-token)
+//   pnpm build && node test/live/activate.cjs        (uses ~/.t3-dock-dev-token)
 const Module = require("node:module");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-const token = fs.readFileSync(path.join(os.homedir(), ".t3-dock-spike-token"), "utf8").trim();
+const token = fs.readFileSync(path.join(os.homedir(), ".t3-dock-dev-token"), "utf8").trim();
 const disposable = () => ({ dispose() {} });
 class EventEmitter {
   constructor() { this.listeners = new Set(); this.event = (fn) => { this.listeners.add(fn); return { dispose: () => this.listeners.delete(fn) }; }; }
@@ -53,6 +53,7 @@ const vscode = {
     createTreeView: (id, opts) => { record.tree = opts.treeDataProvider; return { dispose() {}, visible: false, reveal: async () => {}, set badge(b) { record.badge = b; } }; },
     createStatusBarItem: () => { const item = { show() {}, dispose() {} }; record.status = item; return item; },
     createTextEditorDecorationType: () => ({ dispose() {} }),
+    createOutputChannel: () => ({ info() {}, warn: (m) => record.errors.push("log.warn: " + m), error: (m) => record.errors.push("log.error: " + m), dispose() {} }),
     registerWebviewViewProvider: (id, provider) => { record.chatProvider = provider; return disposable(); },
     onDidChangeTextEditorSelection: () => disposable(),
     showErrorMessage: (m) => record.errors.push(m),

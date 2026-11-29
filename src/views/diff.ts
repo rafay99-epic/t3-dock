@@ -30,11 +30,6 @@ export class DiffDocuments implements vscode.TextDocumentContentProvider, vscode
   }
 }
 
-function workspaceRoot(session: Session, threadId: string): string | null {
-  const thread = session.thread(threadId);
-  if (!thread) return null;
-  return thread.worktreePath ?? session.shell.projects.get(thread.projectId)?.workspaceRoot ?? null;
-}
 
 async function readText(uri: vscode.Uri): Promise<string | null> {
   try {
@@ -58,7 +53,7 @@ async function sides(docs: DiffDocuments, root: string | null, patch: FilePatch)
 
 /** Opens one file_change turn item from the chat. */
 export async function openFileChange(session: Session, docs: DiffDocuments, threadId: string, item: { fileName: string; diffStr?: string | undefined; oldStr?: string | undefined; newStr?: string | undefined }): Promise<void> {
-  const root = workspaceRoot(session, threadId);
+  const root = session.workspaceRoot(threadId);
   const relative = root && path.isAbsolute(item.fileName) ? path.relative(root, item.fileName) : item.fileName;
   let patch: FilePatch | undefined;
   if (item.diffStr) {
@@ -71,7 +66,7 @@ export async function openFileChange(session: Session, docs: DiffDocuments, thre
     await vscode.commands.executeCommand("vscode.diff", left, right, `${path.basename(relative)} (agent edit)`);
     return;
   }
-  if (!patch) patch = findFilePatch(parseUnifiedDiff(await session.diff(threadId, "thread")), relative);
+  if (!patch) patch = findFilePatch(parseUnifiedDiff(await session.threadDiff(threadId)), relative);
   if (!patch) {
     void vscode.window.showInformationMessage(`T3 has no recorded change for ${relative}.`);
     return;
@@ -82,12 +77,12 @@ export async function openFileChange(session: Session, docs: DiffDocuments, thre
 
 /** Opens every file the thread changed in the multi-file diff editor. */
 export async function openThreadChanges(session: Session, docs: DiffDocuments, threadId: string): Promise<void> {
-  const patches = parseUnifiedDiff(await session.diff(threadId, "thread"));
+  const patches = parseUnifiedDiff(await session.threadDiff(threadId));
   if (!patches.length) {
     void vscode.window.showInformationMessage("No changes recorded for this thread yet.");
     return;
   }
-  const root = workspaceRoot(session, threadId);
+  const root = session.workspaceRoot(threadId);
   const entries = await Promise.all(
     patches.map(async (p) => {
       const [left, right] = await sides(docs, root, p);

@@ -1,11 +1,15 @@
-// The extension's single source of truth: connection state, the shell (projects + threads) and
-// open threads. Views subscribe to `onDidChange*`; commands go through the methods below.
+// The extension's single source of truth: connection state, the shell (projects + threads),
+// the server's model catalog and open threads. Views subscribe to `onDidChange*`; commands go
+// through the methods below.
+import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
+import { promisify } from "node:util";
 import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
 import * as vscode from "vscode";
 import { CheckpointId, CheckpointScopeId, CommandId, MessageId, ProjectId, RunId, RuntimeRequestId, ThreadId } from "../vendor/contracts/baseSchemas.ts";
 import { ORCHESTRATION_PROTOCOL_HEADER, ORCHESTRATION_PROTOCOL_VERSION_TEXT } from "../vendor/contracts/environment.ts";
+import type { ModelSelection } from "../vendor/contracts/modelSelection.ts";
 import { OrchestrationV2ThreadHistoryPage, type OrchestrationV2Command } from "../vendor/contracts/orchestrationV2.ts";
 import { applyThreadHistoryPage } from "../vendor/client/threadStream.ts";
 import { T3Connection, exchangePairingCode, fetchServerVersion } from "./connection/client.ts";
@@ -19,12 +23,30 @@ const CONTRACTS_VERSION = typeof __CONTRACTS_VERSION__ === "string" ? __CONTRACT
 const CLIENT_LABEL = `T3 Dock (${vscode.env.appName})`;
 const newCommandId = () => CommandId.make(randomUUID());
 
+/** Stable key for a model across threads and the catalog; round-trips through the webview. */
+export const modelKey = (s: Pick<ModelSelection, "instanceId" | "model">) => `${s.instanceId}:${s.model}`;
+
+export interface ModelOption {
+  readonly key: string;
+  readonly label: string;
+  readonly selection: ModelSelection;
+}
+
+/** A view's hold on a thread subscription; dispose to release it. */
+export interface ThreadHandle {
+  readonly state: ThreadState;
+  readonly onDidChange: vscode.Event<void>;
+  dispose(): void;
+}
+
 interface OpenThread {
   readonly state: ThreadState;
   readonly emitter: vscode.EventEmitter<void>;
   refs: number;
   stop: () => void;
 }
+
+type DispatchMode = Extract<OrchestrationV2Command, { type: "message.dispatch" }>["dispatchMode"];
 
 export class Session implements vscode.Disposable {
   private readonly connection: T3Connection;
@@ -33,6 +55,8 @@ export class Session implements vscode.Disposable {
   private readonly threads = new Map<string, OpenThread>();
   private stopShell: () => void = () => {};
   private readonly secrets: vscode.SecretStorage;
+  private catalog: readonly ModelOption[] = [];
+  readonly log = vscode.window.createOutputChannel("T3 Dock", { log: true });
 
   connectionState: ConnectionState = { kind: "connecting" };
   shell: ShellState = emptyShell;
@@ -49,10 +73,14 @@ export class Session implements vscode.Disposable {
       {
         onState: (state) => {
           this.connectionState = state;
+          if (state.kind === "offline") this.log.warn(state.message);
           void vscode.commands.executeCommand("setContext", "t3dock.connection", state.kind);
           this.connectionEmitter.fire(state);
         },
-        onAuthRejected: () => void this.secrets.delete(this.tokenKey),
+        onAuthRejected: () => {
+          this.log.warn("T3 rejected the stored token; pair again.");
+          void this.secrets.delete(this.tokenKey);
+        },
         onConnected: () => this.onConnected(),
       },
     );
@@ -78,6 +106,7 @@ export class Session implements vscode.Disposable {
     this.stopShell();
     for (const t of this.threads.values()) t.stop();
     this.connection.dispose();
+    this.log.dispose();
   }
 
   /** Pairs with a code or link; a link naming another server switches `t3Dock.url` first. */
@@ -99,6 +128,7 @@ export class Session implements vscode.Disposable {
 
   private onConnected(): void {
     void this.checkVersion();
+    void this.loadCatalog();
     this.subscribeShell();
     for (const [threadId, open] of this.threads) {
       open.stop();
@@ -116,6 +146,24 @@ export class Session implements vscode.Disposable {
     this.shellEmitter.fire();
   }
 
+  /** Installed, enabled providers' models from server.getConfig, so a fresh server can launch. */
+  private async loadCatalog(): Promise<void> {
+    try {
+      const config = await this.connection.call((rpc) => rpc["server.getConfig"]({}));
+      this.catalog = config.providers
+        .filter((p) => p.enabled && p.installed)
+        .flatMap((p) =>
+          p.models.map((m): ModelOption => {
+            const selection: ModelSelection = { instanceId: p.instanceId, model: m.slug };
+            return { key: modelKey(selection), label: `${m.name} (${p.displayName ?? p.instanceId})`, selection };
+          }),
+        );
+      this.shellEmitter.fire();
+    } catch (error) {
+      this.log.warn(`Couldn't load the model catalog: ${String(error)}`);
+    }
+  }
+
   private subscribeShell(): void {
     this.stopShell();
     this.stopShell = this.connection.subscribe(
@@ -127,6 +175,7 @@ export class Session implements vscode.Disposable {
         this.shell = next;
         this.shellEmitter.fire();
       },
+      (message) => this.log.error(`Shell stream ended: ${message}`),
     );
   }
 
@@ -134,8 +183,15 @@ export class Session implements vscode.Disposable {
     return this.shell.threads.get(threadId);
   }
 
-  /** Subscribes to a thread while at least one view holds it. Dispose the handle to release. */
-  openThread(threadId: string): { readonly state: ThreadState; readonly onDidChange: vscode.Event<void>; dispose(): void } {
+  /** The folder a thread works in: its worktree, else its project's root. */
+  workspaceRoot(threadId: string): string | null {
+    const thread = this.thread(threadId);
+    if (!thread) return null;
+    return thread.worktreePath ?? this.shell.projects.get(thread.projectId)?.workspaceRoot ?? null;
+  }
+
+  /** Subscribes to a thread while at least one view holds it. */
+  openThread(threadId: string): ThreadHandle {
     let open = this.threads.get(threadId);
     if (!open) {
       const created: OpenThread = { state: new ThreadState(threadId), emitter: new vscode.EventEmitter<void>(), refs: 0, stop: () => {} };
@@ -164,6 +220,7 @@ export class Session implements vscode.Disposable {
         open.state.apply(item);
         open.emitter.fire();
       },
+      (message) => this.log.error(`Thread ${threadId} stream ended: ${message}`),
     );
   }
 
@@ -171,20 +228,25 @@ export class Session implements vscode.Disposable {
     return this.connection.call((rpc) => rpc["orchestration.dispatchCommand"](command));
   }
 
-  /** Sends a prompt. `auto` starts a turn when idle; the other modes act on the running turn. */
+  /** Sends a prompt. With no run active every mode starts a turn; otherwise `auto` steers. */
   async send(threadId: string, text: string, mode: SendMode): Promise<void> {
     const activeRunId = this.thread(threadId)?.activeRunId ?? null;
+    const dispatchMode = ((): DispatchMode => {
+      if (activeRunId === null) return { type: "start_immediately" };
+      const targetRunId = RunId.make(activeRunId);
+      switch (mode) {
+        case "auto":
+        case "steer":
+          return { type: "steer_active", targetRunId };
+        case "restart":
+          return { type: "restart_active", targetRunId };
+        case "queue":
+          return { type: "queue_after_active" };
+        case "startNow":
+          return { type: "start_immediately" };
+      }
+    })();
     const commandId = newCommandId();
-    const dispatchMode: Extract<OrchestrationV2Command, { type: "message.dispatch" }>["dispatchMode"] =
-      activeRunId === null || mode === "auto"
-        ? activeRunId === null ? { type: "start_immediately" } : { type: "steer_active", targetRunId: RunId.make(activeRunId) }
-        : mode === "steer"
-          ? { type: "steer_active", targetRunId: RunId.make(activeRunId) }
-          : mode === "restart"
-            ? { type: "restart_active", targetRunId: RunId.make(activeRunId) }
-            : mode === "queue"
-              ? { type: "queue_after_active" }
-              : { type: "start_immediately" };
     await this.dispatch({
       type: "message.dispatch",
       commandId,
@@ -239,6 +301,8 @@ export class Session implements vscode.Disposable {
   async launch(input: { projectId: string; worktree: boolean; modelKey: string; runtimeMode: RuntimeModeOption; text: string }): Promise<string> {
     const model = this.modelOptions().find((m) => m.key === input.modelKey)?.selection;
     if (!model) throw new Error("Pick a model first");
+    const root = this.shell.projects.get(input.projectId)?.workspaceRoot;
+    const workspaceStrategy = input.worktree && root ? { type: "worktree" as const, baseRef: await defaultBranch(root), startFromOrigin: true } : { type: "root" as const };
     const commandId = newCommandId();
     const result = await this.connection.call((rpc) =>
       rpc["orchestration.launchThread"]({
@@ -249,40 +313,30 @@ export class Session implements vscode.Disposable {
         modelSelection: model,
         runtimeMode: input.runtimeMode,
         interactionMode: "default",
-        workspaceStrategy: input.worktree ? { type: "worktree", baseRef: "main", startFromOrigin: true } : { type: "root" },
+        workspaceStrategy,
         initialMessage: { messageId: MessageId.make(commandId), text: input.text, attachments: [] },
       }),
     );
     return result.threadId;
   }
 
-  /** Models seen on this server (project defaults and recent threads), newest first. */
-  modelOptions(): { key: string; label: string; selection: ThreadShell["modelSelection"] }[] {
-    const seen = new Map<string, { key: string; label: string; selection: ThreadShell["modelSelection"] }>();
-    const add = (s: ThreadShell["modelSelection"] | null) => {
-      if (!s) return;
-      const key = `${s.instanceId}:${s.model}`;
-      if (!seen.has(key)) seen.set(key, { key, label: s.model, selection: s });
+  /** Models for the launch form: recently used first, then the server's catalog. */
+  modelOptions(): readonly ModelOption[] {
+    const seen = new Map<string, ModelOption>();
+    const add = (o: ModelOption) => {
+      if (!seen.has(o.key)) seen.set(o.key, o);
     };
     const recent = [...this.shell.threads.values()].sort((a, b) => DateTime.toEpochMillis(b.updatedAt) - DateTime.toEpochMillis(a.updatedAt));
-    for (const t of recent.slice(0, 200)) add(t.modelSelection);
-    for (const p of this.shell.projects.values()) add(p.defaultModelSelection);
+    for (const t of recent.slice(0, 200)) add({ key: modelKey(t.modelSelection), label: t.modelSelection.model, selection: t.modelSelection });
+    for (const o of this.catalog) add(o);
     return [...seen.values()];
   }
 
-  /** Turn or whole-thread patch from T3's checkpoint store. */
-  async diff(threadId: string, range: { from: number; to: number } | "thread"): Promise<string> {
-    const id = ThreadId.make(threadId);
-    const result =
-      range === "thread"
-        ? await this.connection.call((rpc) => rpc["orchestration.getFullThreadDiff"]({ threadId: id, toTurnCount: this.turnCount(threadId) }))
-        : await this.connection.call((rpc) => rpc["orchestration.getTurnDiff"]({ threadId: id, fromTurnCount: range.from, toTurnCount: range.to }));
+  /** The whole thread's patch from T3's checkpoint store. */
+  async threadDiff(threadId: string): Promise<string> {
+    const toTurnCount = this.threads.get(threadId)?.state.projection?.checkpoints.length ?? 0;
+    const result = await this.connection.call((rpc) => rpc["orchestration.getFullThreadDiff"]({ threadId: ThreadId.make(threadId), toTurnCount }));
     return [result.diff, ...(result.repositories ?? []).map((r) => r.diff)].filter(Boolean).join("\n");
-  }
-
-  /** Completed checkpoints in the open thread, which is the turn count diffs are keyed on. */
-  turnCount(threadId: string): number {
-    return this.threads.get(threadId)?.state.projection?.checkpoints.length ?? 0;
   }
 
   /** Loads the next page of older turns through T3's HTTP history route. */
@@ -295,8 +349,18 @@ export class Session implements vscode.Disposable {
     url.searchParams.set("cursor", cursor);
     const res = await fetch(url, { headers: { authorization: `Bearer ${token}`, [ORCHESTRATION_PROTOCOL_HEADER]: ORCHESTRATION_PROTOCOL_VERSION_TEXT } });
     if (!res.ok) throw new Error(`T3 returned ${res.status} loading history`);
-    const page = await Schema.decodeUnknownPromise(OrchestrationV2ThreadHistoryPage)(await res.json());
+    const page = await Schema.decodeUnknownPromise(Schema.toCodecJson(OrchestrationV2ThreadHistoryPage))(await res.json());
     open.state.mutate((s) => applyThreadHistoryPage(s, cursor, page));
     open.emitter.fire();
+  }
+}
+
+/** The repo's default branch (origin/HEAD), for new worktrees. Falls back to "main". */
+async function defaultBranch(root: string): Promise<string> {
+  try {
+    const { stdout } = await promisify(execFile)("git", ["-C", root, "symbolic-ref", "--short", "refs/remotes/origin/HEAD"], { timeout: 5000 });
+    return stdout.trim().replace(/^origin\//, "") || "main";
+  } catch {
+    return "main";
   }
 }
